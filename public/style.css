@@ -8,9 +8,8 @@
   --bg: #0d0d14;
   --bg-box: #13131d;
 
-  --thicc: 4px;
+  --thicc: 0.25rem;
 }
-
 
 * {
   box-sizing: border-box;
@@ -23,20 +22,17 @@ body {
 }
 
 h1 {
-  font-family: 'Press Start 2P', monospace;
-  -webkit-font-smoothing: none;
   font-size: clamp(1.25rem, 6vw, 2rem);
 }
 
 p {
-  font-size: 133%;
   margin: 0 0 1.5em;
 }
 
 hr {
   border: 0;
   border-top: var(--thicc) solid var(--sec);
-  margin: 1.5em 0;
+  margin: 1.125rem 0;
 }
 
 a {
@@ -48,24 +44,24 @@ a {
 a::before, .tab::before { content: "<"; }
 a::after,  .tab::after  { content: ">"; }
 
-.pixel-lg, .pixel-sm {
+h1, .pixel-lg, .pixel-sm {
   font-family: 'Press Start 2P', monospace;
   -webkit-font-smoothing: none;
   font-weight: bold;
 }
 
 .pixel-lg {
-  font-size: 1.5em;
+  font-size: 1.125rem;
   margin: 0.83em 0;
 }
 
 .pixel-sm {
-  font-size: 1.17em;
+  font-size: 0.8775rem;
   margin: 1em 0;
 }
 
 .label {
-  font-size: 1em;
+  font-size: 0.75rem;
   font-weight: bold;
   margin: 1.33em 0;
 }
@@ -75,31 +71,26 @@ a::after,  .tab::after  { content: ">"; }
 /* Base */
 
 .layout {
-  max-width: 995px;
+  max-width: 600px;
   margin: 0 auto;
 }
 
 .row {
   display: flex;
-  gap: 16px;
-  margin: 16px 0;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1rem 0;
 }
 
 .box {
   background: var(--bg-box);
-  padding: 12px 48px;
-  font-size: 75%;
-  min-width: 0;
+  padding: 0.75rem 1.25rem;
 }
 
 /* Header */
 
 .header {
   border: var(--thicc) solid var(--pri);
-}
-
-.header h1,
-.header p {
   text-align: center;
 }
 
@@ -110,11 +101,9 @@ a::after,  .tab::after  { content: ">"; }
 /* Sidebars */
 
 .sidebar {
-  flex: 0 0 209px;
   display: flex;
   flex-direction: column;
-  padding-left: 16px;
-  padding-right: 16px;
+  overflow-y: auto;
 }
 
 .sidebar-title {
@@ -123,7 +112,7 @@ a::after,  .tab::after  { content: ">"; }
 }
 
 .sidebar hr {
-  margin: 0 0 1.5em;
+  margin: 0 0 1.125rem;
 }
 
 /* Left tabs */
@@ -150,10 +139,14 @@ a::after,  .tab::after  { content: ">"; }
 
 /* Right idea board */
 .ideas {
-  margin: 0 0 0.5em;
+  margin: 0 0 0.375rem;
   padding: 0;
   list-style: none;
   color: var(--sec);
+}
+
+.ideas li {
+  margin: 1em 0;
 }
 
 /* Main */
@@ -161,18 +154,11 @@ a::after,  .tab::after  { content: ">"; }
 .main {
   flex: 1;
   border: var(--thicc) solid var(--sec);
+  overflow-y: auto;
 }
 
 .main-title {
   text-decoration: underline;
-}
-
-.signature {
-  color: var(--sec);
-}
-
-.signature p {
-  margin: 0.5em 0;
 }
 
 /* Footer */
@@ -194,37 +180,76 @@ a::after,  .tab::after  { content: ">"; }
 }
 
 .fingerprint-label {
-  margin-bottom: 5px;
+  margin-bottom: 0.3125rem;
 }
 
 .fingerprint {
-  margin-top: 5px;
-}
-
-
-/* Phone layout adaptation */
-
-@media (max-width: 1020px) {
-  .layout {
-    max-width: 600px;
-  }
-
-  .row {
-    flex-direction: column;
-  }
-
-  .sidebar {
-    flex: none;
-  }
-
-  .box {
-    padding-left: 20px;
-    padding-right: 20px;
-  }
+  margin-top: 0.3125rem;
 }
 
 @media (max-width: 600px) {
   .contact-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+.fingerprint code {
+  font-size: 0.75rem;
+}
+
+/* 4:3 LAYOUT */
+
+/*
+  For mouse users with a big enough window. Everything is sized in rem,
+  and 1rem partly follows the window size, so the whole page scales.
+  Zooming in shrinks the window as CSS measures it; past the minimum
+  size below, the page switches to the flowing layout above.
+*/
+@media (hover: hover) and (pointer: fine) and (min-width: 800px) and (min-height: 600px) {
+  :root {
+    /*
+      Half follows the window, half is a fixed 6px that zoom can change.
+      The first two values stop the page from outgrowing the window.
+    */
+    font-size: min(
+      1.3636vw,
+      1.8045vh,
+      min(0.6818vw, 0.9023vh) + 6px
+    );
+  }
+
+  body {
+    margin: 0;
+    height: 100vh;
+    display: grid;
+    place-content: center;
+  }
+
+  h1 {
+    font-size: 2rem;
+  }
+
+  .layout {
+    max-width: none;
+    width: 71.528rem;
+    height: 53.611rem;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .row {
+    flex: 1;
+    min-height: 0;
+    flex-direction: row;
+  }
+
+  .box {
+    padding: 0.6667rem 2.6667rem;
+  }
+
+  .sidebar {
+    flex: 0 0 11.611rem;
+    padding-inline: 0.8889rem;
   }
 }
