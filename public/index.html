@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>akai_hana's little corner</title> <!-- TODO: do carousel title -->
+    <title>akai_hana's little corner</title>
 
     <link href="style.css" rel="stylesheet">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -13,38 +13,26 @@
   <body>
     <div class="layout">
 
-      <!-- HEADER -->
-      <header class="header box">
+      <header class="box header">
         <p class="pixel-sm">Welcome! You can call me</p>
-        <h1>&gt; akai_hana&nbsp;&nbsp;</h1> <!-- the &nbsp;'s balance out the center from the "> " -->
+        <h1>&gt; akai_hana&nbsp;&nbsp;</h1> <!-- trailing spaces balance the "> " -->
       </header>
 
       <div class="row">
 
-        <!-- SIDEBAR (left) -->
         <nav class="box sidebar">
           <p class="pixel-lg sidebar-title">Tabs</p>
 
           <hr>
 
-          <p class="note"><i>(not yet working)</i></p>
-
           <div class="tabs">
-            <p class="pixel-sm tab current">Home</p>
-            <p class="pixel-sm tab">Dream logs</p>
-            <p class="pixel-sm tab">Diary</p>
-            <p class="pixel-sm tab">Blog</p>
-
-            <!--
-              TODO: once i do multiple tab pages;
-              - pri on current tab,
-              - alt on other tabs,
-              - sec on hovering any tab.
-            -->
+            <span class="pixel-sm tab" aria-current="page">Home</span>
+            <a class="pixel-sm tab" href="dreams.html">Dream journal</a>
+            <a class="pixel-sm tab" href="diary.html">Diary</a>
+            <a class="pixel-sm tab" href="blog.html">Blog</a>
           </div>
         </nav>
 
-        <!-- MAIN -->
         <main class="box main">
           <p class="pixel-sm main-title">Hello everyone!<br>Welcome to my Neocity!</p>
 
@@ -58,13 +46,12 @@
 
           <p>So, come again later!</p>
 
-          <div style="color: var(--sec)">
+          <div class="signature">
             <p class="pixel-sm"><em>Love,</em></p>
             <p class="pixel-sm"><em>&gt; akai_hana</em></p>
           </div>
         </main>
 
-        <!-- SIDEBAR (right) -->
         <aside class="box sidebar">
           <p class="pixel-lg sidebar-title">Ideas</p>
 
@@ -82,12 +69,10 @@
         </aside>
       </div>
 
-      <!-- FOOTER -->
-      <footer class="footer box">
+      <footer class="box footer">
         <p class="pixel-lg footer-title">Contact me!</p>
 
         <div class="contact-grid">
-
           <div>
             <p class="pixel-sm"><a href="https://discord.com/users/457182030514356226">Discord</a></p>
             <p class="label">akai_hana</p>
@@ -103,7 +88,6 @@
             <p class="label fingerprint-label">Fingerprint:</p>
             <p class="pixel-sm fingerprint"><code>DF2B 30FB 5C97 CCB0 D96C<br>C1BD 18B1 5131 709B C9A4</code></p>
           </div>
-
         </div>
       </footer>
 

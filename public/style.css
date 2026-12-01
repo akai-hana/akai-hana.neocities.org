@@ -11,6 +11,8 @@
   --thicc: 0.25rem;
 }
 
+/* Base */
+
 * {
   box-sizing: border-box;
 }
@@ -39,10 +41,14 @@ a {
   color: var(--alt);
 }
 
-/* Wrap links and tabs in < > */
-/* TODO: make some sort of "clickable" class? */
-a::before, .tab::before { content: "<"; }
-a::after,  .tab::after  { content: ">"; }
+a:hover {
+  color: var(--sec);
+}
+
+a::before { content: "<"; }
+a::after  { content: ">"; }
+
+/* Text */
 
 h1, .pixel-lg, .pixel-sm {
   font-family: 'Press Start 2P', monospace;
@@ -66,20 +72,12 @@ h1, .pixel-lg, .pixel-sm {
   margin: 1.33em 0;
 }
 
-/* HOLY GRAIL LAYOUT */
+/* Shared containers */
 
-/* Base */
-
-.layout {
+.layout,
+.window {
   max-width: 600px;
   margin: 0 auto;
-}
-
-.row {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin: 1rem 0;
 }
 
 .box {
@@ -96,6 +94,15 @@ h1, .pixel-lg, .pixel-sm {
 
 .header p {
   color: var(--sec);
+}
+
+/* Middle row */
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 1rem 0;
 }
 
 /* Sidebars */
@@ -115,29 +122,20 @@ h1, .pixel-lg, .pixel-sm {
   margin: 0 0 1.125rem;
 }
 
-/* Left tabs */
-.note {
-  color: var(--sec);
-}
-
 .tabs {
   flex: 1;
   display: flex;
   flex-direction: column;
   justify-content: space-evenly;
+  gap: 0.75rem;
   text-align: center;
 }
 
 .tab {
   margin: 0;
-  color: var(--alt);
+  text-decoration: none;
 }
 
-.tab.current {
-  color: var(--pri);
-}
-
-/* Right idea board */
 .ideas {
   margin: 0 0 0.375rem;
   padding: 0;
@@ -159,6 +157,10 @@ h1, .pixel-lg, .pixel-sm {
 
 .main-title {
   text-decoration: underline;
+}
+
+.signature {
+  color: var(--sec);
 }
 
 /* Footer */
@@ -187,30 +189,127 @@ h1, .pixel-lg, .pixel-sm {
   margin-top: 0.3125rem;
 }
 
+.fingerprint code {
+  font-size: 0.75rem;
+}
+
+/* Window pages */
+
+.window {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 2rem);
+}
+
+.box.titlebar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.5rem;
+  border: var(--thicc) solid var(--pri);
+}
+
+.titlebar p {
+  margin: 0;
+}
+
+/* Padding enlarges the click area; the negative margin keeps it in place */
+.titlebar .close {
+  margin: -0.25rem -0.5rem -0.25rem 0;
+  padding: 0.25rem 0.5rem;
+  text-decoration: none;
+}
+
+.window-body {
+  flex: 1;
+  border: var(--thicc) solid var(--sec);
+  border-top: 0;
+}
+
+.placeholder {
+  margin-top: 1em;
+}
+
+/* Entries */
+
+.entry + .entry {
+  border-top: var(--thicc) solid var(--sec);
+}
+
+.entry-date {
+  color: var(--sec);
+}
+
+/* Dream journal */
+
+/* Dreams are listed oldest first in the HTML and shown newest first */
+.log-list {
+  display: flex;
+  flex-direction: column-reverse;
+  counter-reset: log;
+}
+
+.log-list .entry {
+  counter-increment: log;
+}
+
+.log-list .entry + .entry {
+  border-top: 0;
+  border-bottom: var(--thicc) solid var(--sec);
+}
+
+.log-number::before {
+  content: "Log #" counter(log, decimal-leading-zero);
+}
+
+/* A clicked dream becomes the :target and is shown alone */
+.dream-text,
+.close-dream,
+.window:has(.entry:target) .close-home,
+.window:has(.entry:target) .entry:not(:target),
+.entry:target .log-number {
+  display: none;
+}
+
+.window:has(.entry:target) .close-dream,
+.entry:target .dream-text {
+  display: block;
+}
+
+.log-list .entry:target {
+  border: 0;
+  scroll-margin-top: 100vh; /* keeps the title bar in view */
+}
+
+.entry:target h2 a {
+  color: var(--pri);
+  text-decoration: none;
+  pointer-events: none;
+}
+
+.entry:target h2 a::before,
+.entry:target h2 a::after {
+  content: none;
+}
+
+/* Small screens */
+
 @media (max-width: 600px) {
   .contact-grid {
     grid-template-columns: 1fr;
   }
 }
 
-.fingerprint code {
-  font-size: 0.75rem;
-}
-
-/* 4:3 LAYOUT */
+/* Desktop */
 
 /*
-  For mouse users with a big enough window. Everything is sized in rem,
-  and 1rem partly follows the window size, so the whole page scales.
-  Zooming in shrinks the window as CSS measures it; past the minimum
-  size below, the page switches to the flowing layout above.
+  Needs a mouse and a large enough window.
+  Zooming in far enough falls back to the layout above.
 */
 @media (hover: hover) and (pointer: fine) and (min-width: 800px) and (min-height: 600px) {
   :root {
-    /*
-      Half follows the window, half is a fixed 6px that zoom can change.
-      The first two values stop the page from outgrowing the window.
-    */
+    /* Scales with the window; the fixed 6px lets zoom have an effect */
     font-size: min(
       1.3636vw,
       1.8045vh,
@@ -220,6 +319,9 @@ h1, .pixel-lg, .pixel-sm {
 
   body {
     margin: 0;
+  }
+
+  body:has(.layout) {
     height: 100vh;
     display: grid;
     place-content: center;
@@ -229,23 +331,34 @@ h1, .pixel-lg, .pixel-sm {
     font-size: 2rem;
   }
 
-  .layout {
+  .layout,
+  .window {
     max-width: none;
     width: 71.528rem;
+  }
+
+  .layout {
     height: 53.611rem;
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
 
-  .row {
-    flex: 1;
-    min-height: 0;
-    flex-direction: row;
+  /* Lines up with the home layout, even when a scrollbar appears */
+  .window {
+    min-height: 53.611rem;
+    margin: calc((100vh - 53.611rem) / 2) 0;
+    margin-left: min((100vw - 71.528rem) / 2, 100% - 71.528rem);
   }
 
   .box {
     padding: 0.6667rem 2.6667rem;
+  }
+
+  .row {
+    flex: 1;
+    min-height: 0;
+    flex-direction: row;
   }
 
   .sidebar {
