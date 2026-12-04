@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Blog - akai_hana's little corner</title>
+    <title>{{title}} - akai_hana's little corner</title>
 
     <link href="style.css" rel="stylesheet">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -14,12 +14,13 @@
     <div class="window">
 
       <header class="box titlebar">
-        <p class="pixel-sm">Blog</p>
-        <a class="pixel-sm close" href="index.html" aria-label="Close and go back home">X</a>
+	<p class="pixel-sm">{{title}}</p>
+        <a class="pixel-sm close close-home" href="index.html">X</a>
+        <a class="pixel-sm close close-entry" href="#">X</a>
       </header>
 
       <main class="box window-body">
-        <p class="placeholder">sorry, nothing here yet :p</p>
+{{entries}}
       </main>
 
     </div>

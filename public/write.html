@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="robots" content="noindex">
+
+    <title>akai_hana's typewriter</title>
+
+    <link href="style.css" rel="stylesheet">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  </head>
+
+  <body>
+    <div class="window">
+
+      <header class="box titlebar">
+        <p class="pixel-sm">Typewriter</p>
+        <a class="pixel-sm close" href="index.html">X</a>
+      </header>
+
+      <main class="box window-body">
+        <form id="form" class="write-form" autocomplete="off">
+          <label class="label">Section
+            <select id="section">
+              <option value="blog">Article</option>
+              <option value="diary">Diary</option>
+              <option value="dreams">Dream</option>
+            </select>
+          </label>
+
+          <label class="label">Title
+            <input id="title" required>
+          </label>
+
+          <label class="label">Date (can leave empty)
+            <input id="date"
+                   pattern="\d{4}(-\d{2}(-\d{2})?)?"
+                   title="Use 2026-12-04, or just 2026-12, or just 2026"
+                   placeholder="YYYY-MM-DD">
+          </label>
+
+          <label class="label">Text (in markdown!)
+            <textarea id="text" required></textarea>
+          </label>
+
+          <button id="publish" class="pixel-sm">Publish</button>
+          <p id="status" class="label write-status"></p>
+
+          <details id="token-settings">
+            <!-- A token for this repo only, "Contents: read and write". -->
+            <!-- stored in-browser. -->
+            <summary class="label">GitHub token</summary>
+
+            <label class="label">Repo
+              <input id="repo" value="akai-hana/akai-hana.neocities.org">
+            </label>
+
+            <label class="label">Token
+              <input id="token" type="password">
+            </label>
+          </details>
+        </form>
+      </main>
+
+    </div>
+
+    <script>
+      const form = document.getElementById('form');
+      const sectionInput = document.getElementById('section');
+      const titleInput = document.getElementById('title');
+      const dateInput = document.getElementById('date');
+      const textInput = document.getElementById('text');
+      const repoInput = document.getElementById('repo');
+      const tokenInput = document.getElementById('token');
+      const tokenSettings = document.getElementById('token-settings');
+      const publishButton = document.getElementById('publish');
+      const statusLine = document.getElementById('status');
+
+      // Start with today's date. The "en-CA" language writes dates as YYYY-MM-DD.
+      dateInput.value = new Date().toLocaleDateString('en-CA');
+
+      // Remember these fields, so closing the tab doesn't lose what you wrote
+      const rememberedInputs = [titleInput, textInput, repoInput, tokenInput];
+      for (const input of rememberedInputs) {
+        const saved = localStorage.getItem(input.id);
+        if (saved !== null) {
+          input.value = saved;
+        }
+        input.addEventListener('input', () => {
+          localStorage.setItem(input.id, input.value);
+        });
+      }
+
+      // No token yet? Show the token settings right away.
+      if (tokenInput.value === '') {
+        tokenSettings.open = true;
+      }
+
+      // GitHub wants the file as base64. btoa() only understands plain
+      // Latin-1 characters, so the text is turned into bytes first (that
+      // is what makes accents and Japanese work).
+      function toBase64(text) {
+        const bytes = new TextEncoder().encode(text);
+        let binary = '';
+        for (const byte of bytes) {
+          binary += String.fromCharCode(byte);
+        }
+        return btoa(binary);
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+
+        if (tokenInput.value === '') {
+          statusLine.textContent = 'Add your GitHub token first.';
+          return;
+        }
+
+        const title = titleInput.value;
+        const date = dateInput.value;
+
+        // The file is named after the current time, so it is always new
+        const path = `articles/${sectionInput.value}/${Date.now()}.md`;
+
+        // The first lines are the header that scripts/build.mjs reads
+        const article = `---
+title: ${title}
+date: ${date}
+---
+
+${textInput.value}
+`;
+
+        publishButton.disabled = true;
+        statusLine.textContent = 'Publishing...';
+
+        try {
+          const response = await fetch(`https://api.github.com/repos/${repoInput.value}/contents/${path}`, {
+            method: 'PUT',
+            headers: { Authorization: `Bearer ${tokenInput.value}` },
+            body: JSON.stringify({
+              message: `Add "${title}"`,
+              content: toBase64(article),
+            }),
+          });
+
+          if (!response.ok) {
+            const problem = await response.json();
+            throw new Error(problem.message);
+          }
+
+          titleInput.value = '';
+          textInput.value = '';
+          localStorage.removeItem('title');
+          localStorage.removeItem('text');
+          statusLine.textContent = 'Published! The site updates in about a minute.';
+        } catch (error) {
+          statusLine.textContent = `Error: ${error.message}`;
+        }
+
+        publishButton.disabled = false;
+      });
+    </script>
+  </body>
+</html>
