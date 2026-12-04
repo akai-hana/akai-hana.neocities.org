@@ -79,29 +79,14 @@ const template = await readFile('src/templates/section.html', 'utf8');
 await rm('build', { recursive: true, force: true });
 await cp('src/static', 'build', { recursive: true });
 
-// Fill in the parts of the static pages that depend on the sections
-const tabsHtml = sections
-  .map((s) => `<a class="pixel-sm tab" href="${s.id}.html">${escapeHtml(s.tab)}</a>`)
-  .join('\n            ');
-const optionsHtml = sections
-  .map((s) => `<option value="${s.id}">${escapeHtml(s.option)}</option>`)
-  .join('\n              ');
-
-for (const [file, marker, html] of [
-  ['index.html', '<!-- {{section-tabs}} -->', tabsHtml],
-  ['write.html', '<!-- {{section-options}} -->', optionsHtml],
-]) {
-  const page = await readFile(`build/${file}`, 'utf8');
-  await writeFile(`build/${file}`, page.replace(marker, () => html));
-}
-
-for (const { id: section, title, numbered } of sections) {
-  // Read every article of this section. They live in year folders
-  // (src/articles/blog/2026/...), so the folder is read recursively.
-  // A section can be empty (or not created yet), in which case its folder
-  // doesn't exist; treat that as having no articles instead of failing.
+// Read the articles of every section first. They live in year folders
+// (src/articles/blog/2026/...), so the folder is read recursively.
+// A section can be empty (or not created yet), in which case its folder
+// doesn't exist; treat that as having no articles instead of failing.
+const sectionsWithEntries = [];
+for (const section of sections) {
   const entries = [];
-  const dir = `src/articles/${section}`;
+  const dir = `src/articles/${section.id}`;
   let filenames = [];
   try {
     filenames = await readdir(dir, { recursive: true });
@@ -123,14 +108,38 @@ for (const { id: section, title, numbered } of sections) {
     return a.id.localeCompare(b.id);
   });
 
+  sectionsWithEntries.push({ ...section, entries });
+}
+
+// Only sections that actually have articles get a page and a tab. That way
+// empty sections are not deployed, and a section whose articles were all
+// deleted disappears from the site (the deploy cleanup removes its old page).
+// write.html still lists every configured section, so the first article of
+// a new section can still be published.
+const filledSections = sectionsWithEntries.filter((s) => s.entries.length > 0);
+
+// Fill in the parts of the static pages that depend on the sections
+const tabsHtml = filledSections
+  .map((s) => `<a class="pixel-sm tab" href="${s.id}.html">${escapeHtml(s.tab)}</a>`)
+  .join('\n            ');
+const optionsHtml = sections
+  .map((s) => `<option value="${s.id}">${escapeHtml(s.option)}</option>`)
+  .join('\n              ');
+
+for (const [file, marker, html] of [
+  ['index.html', '<!-- {{section-tabs}} -->', tabsHtml],
+  ['write.html', '<!-- {{section-options}} -->', optionsHtml],
+]) {
+  const page = await readFile(`build/${file}`, 'utf8');
+  await writeFile(`build/${file}`, page.replace(marker, () => html));
+}
+
+for (const { id: section, title, numbered, entries } of filledSections) {
   // Build the page, showing the newest entry first. The number of an entry
   // is its place in the oldest-first list.
   let entriesHtml = '';
   for (let i = 0; i < entries.length; i++) {
     entriesHtml = renderEntry(entries[i], i + 1, numbered) + entriesHtml;
-  }
-  if (entriesHtml === '') {
-    entriesHtml = '<p class="placeholder">sorry, nothing here yet :p</p>';
   }
 
   // (A function is used for the replacement, so that a "$" in an article
