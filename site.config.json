@@ -1,0 +1,7 @@
+{
+  "sections": [
+    { "id": "dreams", "tab": "Dream journal", "option": "Dream", "title": "Dream journal", "numbered": true },
+    { "id": "diary", "tab": "Diary", "option": "Diary", "title": "Diary", "numbered": false },
+    { "id": "blog", "tab": "Blog", "option": "Article", "title": "Blog", "numbered": false }
+  ]
+}

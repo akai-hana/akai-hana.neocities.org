@@ -1,2 +1,11 @@
+# every dot-file and dot-folder is ignored by default...
+.*
+
+# ...except the ones the project needs
+!.gitignore
+!.editorconfig
+!.github/
+!.well-known/
+
 node_modules/
-dist/
+build/

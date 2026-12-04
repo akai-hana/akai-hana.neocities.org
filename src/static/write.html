@@ -23,9 +23,7 @@
         <form id="form" class="write-form" autocomplete="off">
           <label class="label">Section
             <select id="section">
-              <option value="blog">Article</option>
-              <option value="diary">Diary</option>
-              <option value="dreams">Dream</option>
+              <!-- {{section-options}} -->
             </select>
           </label>
 
@@ -109,6 +107,37 @@
         return btoa(binary);
       }
 
+      // "Hello, World! It's me" -> "hello-world-it-s-me"
+      // Latin accents are removed (é -> e), but other scripts such as Japanese
+      // are kept as they are. Long titles are cut at 60 characters.
+      function slugify(title) {
+        const slug = title
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .normalize('NFC')
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N}]+/gu, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 60)
+          .replace(/-+$/g, '');
+        return slug === '' ? 'untitled' : slug;
+      }
+
+      // The date can be "2026-12-04", "2026-12", "2026" or empty. Files
+      // with no date start with "undated".
+      function datePart(date) {
+        return date === '' ? 'undated' : date;
+      }
+
+      // Articles are filed in one folder per year ("2026"), or "undated"
+      function yearFolder(date) {
+        return date === '' ? 'undated' : date.slice(0, 4);
+      }
+
+      function apiUrl(path) {
+        return `https://api.github.com/repos/${repoInput.value}/contents/${encodeURI(path)}`;
+      }
+
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
@@ -120,8 +149,11 @@
         const title = titleInput.value;
         const date = dateInput.value;
 
-        // The file is named after the current time, so it is always new
-        const path = `articles/${sectionInput.value}/${Date.now()}.md`;
+        // The file is named like "2026-12-04-my-title.md" and goes in
+        // src/articles/<section>/<year>/
+        const section = sectionInput.value;
+        const baseName = `${datePart(date)}-${slugify(title)}`;
+        const year = yearFolder(date);
 
         // The first lines are the header that scripts/build.mjs reads
         const article = `---
@@ -136,9 +168,25 @@ ${textInput.value}
         statusLine.textContent = 'Publishing...';
 
         try {
-          const response = await fetch(`https://api.github.com/repos/${repoInput.value}/contents/${path}`, {
+          const headers = { Authorization: `Bearer ${tokenInput.value}` };
+
+          // Same date and title as an existing file? Add -2, -3... to the
+          // name instead of overwriting (or failing on) the old article.
+          let path;
+          for (let n = 1; ; n++) {
+            const name = n === 1 ? baseName : `${baseName}-${n}`;
+            path = `src/articles/${section}/${year}/${name}.md`;
+            const check = await fetch(`${apiUrl(path)}`, { headers });
+            if (check.status === 404) break;
+            if (!check.ok) {
+              const problem = await check.json();
+              throw new Error(problem.message);
+            }
+          }
+
+          const response = await fetch(apiUrl(path), {
             method: 'PUT',
-            headers: { Authorization: `Bearer ${tokenInput.value}` },
+            headers,
             body: JSON.stringify({
               message: `Add "${title}"`,
               content: toBase64(article),
