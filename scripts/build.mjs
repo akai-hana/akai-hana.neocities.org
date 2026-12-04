@@ -98,9 +98,16 @@ for (const [file, marker, html] of [
 for (const { id: section, title, numbered } of sections) {
   // Read every article of this section. They live in year folders
   // (src/articles/blog/2026/...), so the folder is read recursively.
+  // A section can be empty (or not created yet), in which case its folder
+  // doesn't exist; treat that as having no articles instead of failing.
   const entries = [];
   const dir = `src/articles/${section}`;
-  const filenames = await readdir(dir, { recursive: true });
+  let filenames = [];
+  try {
+    filenames = await readdir(dir, { recursive: true });
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+  }
   for (const filename of filenames) {
     if (filename.endsWith('.md')) {
       const fileText = await readFile(`${dir}/${filename}`, 'utf8');
