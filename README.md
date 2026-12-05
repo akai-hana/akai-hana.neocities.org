@@ -48,9 +48,3 @@ The date can also be `2026`, `2026-12`, or empty (the file then goes in
 Add an entry to `site.config.json` and create `src/articles/<id>/`.
 The tabs on the home page and the dropdown in `write.html` are generated
 from that file.
-
-A section only gets a page (and a tab) once it has at least one article.
-Empty sections are not deployed, and if all articles of a section are
-deleted its page is removed from Neocities by the deploy cleanup. The
-dropdown in `write.html` still lists every configured section, so you can
-publish the first article of a new section.
