@@ -408,8 +408,9 @@ h1, .pixel-lg, .pixel-sm {
 }
 
 .write-form textarea {
-  min-height: 50vh;
-  resize: vertical;
+  min-height: 6rem; /* about 3 lines; the height grows from here */
+  resize: none; /* the height follows the text (see write.html) */
+  overflow-y: hidden;
 }
 
 .write-form button {
@@ -427,7 +428,15 @@ h1, .pixel-lg, .pixel-sm {
 }
 
 .write-status {
-  min-height: 1.5em;
+  margin: 0; /* drop the default paragraph gap */
   color: var(--alt);
 }
 
+.write-status:empty {
+  display: none;
+}
+
+.write-form hr {
+  width: 100%;
+  margin: 0.375rem 0;
+}

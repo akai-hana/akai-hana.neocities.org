@@ -45,6 +45,8 @@
           <button id="publish" class="pixel-sm">Publish</button>
           <p id="status" class="label write-status"></p>
 
+          <hr>
+
           <details id="token-settings">
             <!-- A token for this repo only, "Contents: read and write". -->
             <!-- stored in-browser. -->
@@ -89,6 +91,18 @@
           localStorage.setItem(input.id, input.value);
         });
       }
+
+      // Make the text box exactly as tall as its text. The height is reset
+      // first so it can shrink again when text is deleted; the CSS
+      // min-height keeps it from getting too small.
+      function fitTextHeight() {
+        textInput.style.height = 'auto';
+        textInput.style.height = `${textInput.scrollHeight + textInput.offsetHeight - textInput.clientHeight}px`;
+      }
+      textInput.addEventListener('input', fitTextHeight);
+      // A narrower window wraps lines differently, so fit again
+      window.addEventListener('resize', fitTextHeight);
+      fitTextHeight();
 
       // No token yet? Show the token settings right away.
       if (tokenInput.value === '') {
@@ -200,6 +214,7 @@ ${textInput.value}
 
           titleInput.value = '';
           textInput.value = '';
+          fitTextHeight();
           localStorage.removeItem('title');
           localStorage.removeItem('text');
           statusLine.textContent = 'Published! The site updates in about a minute.';
