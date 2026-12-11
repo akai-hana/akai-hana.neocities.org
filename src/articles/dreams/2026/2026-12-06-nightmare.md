@@ -7,7 +7,7 @@ I felt like i was about to die.
 
 Someone breaks down the door of my house. They are robbing us.
 
-I get up out of bed _(still dreaming)_, and push my body weight against the door.
+I get up out of bed (still dreaming), and push my body weight against the door.
 
 They quickly try to slam it, over and over and over again.
 

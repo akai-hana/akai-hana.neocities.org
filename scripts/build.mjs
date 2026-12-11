@@ -33,6 +33,194 @@ function escapeHtml(text) {
     .replaceAll('"', '&quot;');
 }
 
+// Text inside parentheses is shown in italics and secondary color; text
+// inside double quotes is secondary color and bold. This is applied to the
+// built HTML, after Markdown is rendered, so it also works when the text
+// inside the parentheses contains other markup (such as a link or italics).
+//
+// The HTML doesn't need to be valid to be understood here: tags and comments
+// are copied through untouched, and the visible text is scanned. Text inside
+// code (and script/style) is left alone, and parentheses don't match across
+// block elements such as paragraphs.
+const skippedTags = new Set(['script', 'style', 'title', 'textarea', 'code', 'pre', 'kbd', 'samp']);
+const blockTags = new Set([
+  'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'dd',
+  'details', 'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure',
+  'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header',
+  'hr', 'html', 'legend', 'li', 'main', 'nav', 'ol', 'option', 'p', 'section',
+  'select', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr',
+  'ul',
+]);
+
+function splitTextUnits(text) {
+  // Keep entities such as "&quot;" together, so a quote stays one unit
+  return text.match(/&(?:[A-Za-z][A-Za-z0-9]*|#[0-9]+|#[xX][0-9A-Fa-f]+);|[\s\S]/g) || [];
+}
+
+function collectTextRanges(units, start, end) {
+  const ranges = [];
+  let i = start;
+
+  while (i < end) {
+    const unit = units[i];
+
+    if (unit.isOpenParen) {
+      let depth = 0;
+      let close = -1;
+      for (let j = i; j < end; j++) {
+        if (units[j].isOpenParen) depth++;
+        if (units[j].isCloseParen) {
+          depth--;
+          if (depth === 0) {
+            close = j;
+            break;
+          }
+        }
+      }
+      if (close !== -1) {
+        ranges.push({ start: i, end: close, className: 'paren' });
+        ranges.push(...collectTextRanges(units, i + 1, close));
+        i = close + 1;
+        continue;
+      }
+    } else if (unit.isQuote) {
+      let close = -1;
+      for (let j = i + 1; j < end; j++) {
+        if (units[j].isQuote) {
+          close = j;
+          break;
+        }
+      }
+      if (close !== -1) {
+        ranges.push({ start: i, end: close, className: 'quote' });
+        ranges.push(...collectTextRanges(units, i + 1, close));
+        i = close + 1;
+        continue;
+      }
+    }
+
+    i++;
+  }
+
+  return ranges;
+}
+
+function renderRun(items) {
+  const units = [];
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (item.type !== 'text') continue;
+
+    units.push({
+      itemIndex: i,
+      isOpenParen: item.raw === '(',
+      isCloseParen: item.raw === ')',
+      isQuote: item.raw === '"' || item.raw === '&quot;',
+    });
+  }
+
+  const ranges = collectTextRanges(units, 0, units.length);
+  const opensAt = new Map();
+  const closesAt = new Map();
+
+  const addRange = (map, index, range) => {
+    if (!map.has(index)) map.set(index, []);
+    map.get(index).push(range);
+  };
+
+  for (const range of ranges) {
+    addRange(opensAt, units[range.start].itemIndex, range);
+    addRange(closesAt, units[range.end].itemIndex, range);
+  }
+
+  let html = '';
+  for (let i = 0; i < items.length; i++) {
+    // Outer spans open first and close last, so ranges are sorted by length
+    const opens = opensAt.get(i);
+    if (opens) {
+      opens.sort((a, b) => b.end - a.end);
+      for (const range of opens) html += `<span class="${range.className}">`;
+    }
+
+    html += items[i].raw;
+
+    const closes = closesAt.get(i);
+    if (closes) {
+      closes.sort((a, b) => a.start - b.start);
+      for (const range of closes) html += '</span>';
+    }
+  }
+
+  return html;
+}
+
+function styleText(html) {
+  const tagPattern = /<!--[\s\S]*?-->|<![^>]*>|<\/?[A-Za-z][^>]*>/g;
+  const skipStack = [];
+  let output = '';
+  let run = [];
+  let lastIndex = 0;
+
+  const flushRun = () => {
+    if (run.length === 0) return;
+    output += renderRun(run);
+    run = [];
+  };
+
+  const addText = (text) => {
+    if (skipStack.length > 0) {
+      flushRun();
+      output += text;
+      return;
+    }
+
+    for (const raw of splitTextUnits(text)) {
+      run.push({ type: 'text', raw: raw });
+    }
+  };
+
+  for (const match of html.matchAll(tagPattern)) {
+    addText(html.slice(lastIndex, match.index));
+    const tag = match[0];
+    lastIndex = match.index + tag.length;
+
+    if (tag.startsWith('<!--') || tag.startsWith('<!')) {
+      flushRun();
+      output += tag;
+      continue;
+    }
+
+    const nameMatch = tag.match(/^<\/?\s*([A-Za-z][A-Za-z0-9-]*)/);
+    const name = nameMatch ? nameMatch[1].toLowerCase() : '';
+    const closing = tag.startsWith('</');
+    const selfClosing = /\/\s*>$/.test(tag);
+
+    if (skipStack.length > 0) {
+      // Inside script/style/code...: only the matching closing tag gets out
+      output += tag;
+      if (closing && name === skipStack[skipStack.length - 1]) {
+        skipStack.pop();
+      } else if (!closing && !selfClosing && skippedTags.has(name)) {
+        skipStack.push(name);
+      }
+    } else if (!closing && !selfClosing && skippedTags.has(name)) {
+      flushRun();
+      output += tag;
+      skipStack.push(name);
+    } else if (blockTags.has(name)) {
+      flushRun();
+      output += tag;
+    } else {
+      run.push({ type: 'html', raw: tag });
+    }
+  }
+
+  addText(html.slice(lastIndex));
+  flushRun();
+
+  return output;
+}
+
 // Dates are written with ?? for the parts we don't know
 function showDate(date) {
   if (date === '') return '????-??-??';
@@ -140,4 +328,13 @@ for (const { id: section, title, numbered } of sections) {
     .replace('{{entries}}', () => entriesHtml);
 
   await writeFile(`build/${section}.html`, page);
+}
+
+// Style the text inside parentheses and quotes on every page, including the
+// Markdown articles that were just rendered and the hand-written static pages.
+const builtFiles = await readdir('build', { recursive: true });
+for (const filename of builtFiles) {
+  if (!filename.endsWith('.html')) continue;
+  const path = `build/${filename}`;
+  await writeFile(path, styleText(await readFile(path, 'utf8')));
 }

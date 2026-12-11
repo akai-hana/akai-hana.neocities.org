@@ -48,6 +48,18 @@ a:hover {
 a::before { content: "<"; }
 a::after  { content: ">"; }
 
+/* Text inside (parentheses) and "quotes" (see scripts/build.mjs) */
+
+.paren {
+  color: var(--sec);
+  font-style: italic;
+}
+
+.quote {
+  color: var(--sec);
+  font-weight: bold;
+}
+
 /* Text */
 
 h1, .pixel-lg, .pixel-sm {
