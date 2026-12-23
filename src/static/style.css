@@ -372,11 +372,16 @@ h1, .pixel-lg, .pixel-sm {
 */
 @media (hover: hover) and (pointer: fine) and (min-width: 800px) and (min-height: 600px) {
   :root {
-    /* Scales with the window; the fixed 6px lets zoom have an effect */
+    /*
+      The page is 71.528rem wide and at least 64rem tall. Scale it to fit
+      the window with breathing room on every side. min(1.5vh, 1.1vh + 3px)
+      keeps the page fitting at short heights while the fixed 3px still lets
+      browser zoom have an effect; 1.3636vw only kicks in for narrow windows.
+    */
     font-size: min(
       1.3636vw,
-      1.8045vh,
-      min(0.6818vw, 0.9023vh) + 6px
+      1.5vh,
+      1.1vh + 3px
     );
   }
 
@@ -384,10 +389,23 @@ h1, .pixel-lg, .pixel-sm {
     margin: 0;
   }
 
-  body:has(.layout) {
+  /* Center vertically, but stay top-aligned and scrollable if content grows */
+  body:has(.layout),
+  body:has(.window) {
     min-height: 100vh;
-    display: grid;
-    place-content: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    justify-content: safe center;
+    padding-block: 0.5rem;
+  }
+
+  body:has(.layout) {
+    align-items: center;
+  }
+
+  body:has(.window) {
+    align-items: flex-start;
   }
 
   h1 {
@@ -401,15 +419,15 @@ h1, .pixel-lg, .pixel-sm {
   }
 
   .layout {
-    min-height: 53.611rem; /* grows if the text needs more room */
+    min-height: 64rem; /* grows if the text needs more room */
     display: flex;
     flex-direction: column;
   }
 
   /* Lines up with the home layout, even when a scrollbar appears */
   .window {
-    min-height: 53.611rem;
-    margin: calc((100vh - 53.611rem) / 2) 0;
+    min-height: 64rem;
+    margin: 0;
     margin-left: min((100vw - 71.528rem) / 2, 100% - 71.528rem);
   }
 
