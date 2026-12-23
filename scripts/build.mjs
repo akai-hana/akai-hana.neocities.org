@@ -245,6 +245,21 @@ function readArticle(filename, fileText) {
   };
 }
 
+function renderIntro(intro) {
+  if (!intro || intro.length === 0) return '';
+
+  const paragraphs = intro
+    .map((text) => `          <p>${escapeHtml(text)}</p>`)
+    .join('\n');
+
+  return `<div class="intro">
+${paragraphs}
+        </div>
+
+        <hr>
+`;
+}
+
 function renderEntry(entry, number, numbered) {
   const dateText = showDate(entry.date);
   const dateHtml = entry.date === '' ? dateText : `<time datetime="${entry.date}">${dateText}</time>`;
@@ -269,7 +284,14 @@ await cp('src/static', 'build', { recursive: true });
 
 // Fill in the parts of the static pages that depend on the sections
 const tabsHtml = sections
-  .map((s) => `<a class="pixel-sm tab" href="${s.id}.html">${escapeHtml(s.tab)}</a>`)
+  .map((s) => {
+    const label = s.label
+      ? `\n              <span class="psyche-label">[${escapeHtml(s.label)}]</span>`
+      : '';
+    return `<div class="tab-item">
+              <a class="pixel-sm tab" href="${s.id}.html">${escapeHtml(s.tab)}</a>${label}
+            </div>`;
+  })
   .join('\n            ');
 const optionsHtml = sections
   .map((s) => `<option value="${s.id}">${escapeHtml(s.option)}</option>`)
@@ -283,7 +305,7 @@ for (const [file, marker, html] of [
   await writeFile(`build/${file}`, page.replace(marker, () => html));
 }
 
-for (const { id: section, title, numbered } of sections) {
+for (const { id: section, title, numbered, intro } of sections) {
   // Read every article of this section. They live in year folders
   // (src/articles/blog/2026/...), so the folder is read recursively.
   // A section can be empty (or not created yet), in which case its folder
@@ -325,6 +347,7 @@ for (const { id: section, title, numbered } of sections) {
   // isn't mistaken for a special pattern.)
   const page = template
     .replaceAll('{{title}}', () => escapeHtml(title))
+    .replace('{{intro}}', () => renderIntro(intro))
     .replace('{{entries}}', () => entriesHtml);
 
   await writeFile(`build/${section}.html`, page);

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Guestbook - akai_hana's little corner</title>
+
+    <link href="style.css" rel="stylesheet">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  </head>
+
+  <body>
+    <div class="window">
+
+      <header class="box titlebar">
+        <p class="pixel-sm">Guestbook</p>
+        <a class="pixel-sm close" href="index.html">X</a>
+      </header>
+
+      <main class="box window-body">
+        <div class="intro">
+          <p>Thanks for stopping by! (I'd love to know you were here.)</p>
+          <p>Leave a note below, or read other visitors' (notes are anonymous with an optional username)</p>
+        </div>
+
+        <hr>
+
+        <form id="guestbook-form" class="write-form guestbook-form" autocomplete="off">
+          <label class="label">Name
+            <input id="guestbook-name" maxlength="60" placeholder="anon">
+          </label>
+
+          <label class="label">Message
+            <textarea id="guestbook-message" maxlength="1000" required></textarea>
+          </label>
+
+          <input id="guestbook-trap" class="guestbook-trap" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+          <button id="guestbook-sign" class="pixel-sm">Sign guestbook</button>
+          <p id="guestbook-status" class="label write-status" role="status"></p>
+        </form>
+
+        <hr>
+
+        <section id="guestbook-entries" class="guestbook-entries" aria-live="polite">
+          <p class="placeholder">Loading guestbook entries...</p>
+          <noscript>
+            <p class="placeholder">The guestbook needs JavaScript to load and sign here. You can
+              <a href="https://tools.blackpiratex.com/u/akai_hana">use the hosted guestbook page</a> instead.
+            </p>
+          </noscript>
+        </section>
+      </main>
+
+    </div>
+
+    <script>
+      const GUESTBOOK_API = 'https://tools.blackpiratex.com';
+      const GUESTBOOK_OWNER = 'akai_hana';
+      const ANON_NAME = 'anon';
+
+      const form = document.getElementById('guestbook-form');
+      const nameInput = document.getElementById('guestbook-name');
+      const messageInput = document.getElementById('guestbook-message');
+      const trapInput = document.getElementById('guestbook-trap');
+      const signButton = document.getElementById('guestbook-sign');
+      const statusLine = document.getElementById('guestbook-status');
+      const entriesBox = document.getElementById('guestbook-entries');
+
+      let submitting = false;
+
+      function displayName(value) {
+        const name = String(value || '').trim();
+        return name || ANON_NAME;
+      }
+
+      function parseCreatedAt(value) {
+        if (!value) return null;
+        const text = String(value).trim();
+        const iso = /(?:Z|[+-]\d\d:?\d\d)$/.test(text)
+          ? text
+          : `${text.replace(' ', 'T')}Z`;
+        const date = new Date(iso);
+        return Number.isNaN(date.getTime()) ? null : date;
+      }
+
+      function renderEntry(entry) {
+        const article = document.createElement('article');
+        article.className = 'guestbook-entry';
+
+        const header = document.createElement('div');
+        header.className = 'guestbook-entry-header';
+
+        const name = document.createElement('p');
+        name.className = 'pixel-sm guestbook-entry-name';
+        name.textContent = displayName(entry.sender_name);
+
+        const date = document.createElement('p');
+        date.className = 'guestbook-entry-date';
+        const parsedDate = parseCreatedAt(entry.created_at);
+        if (parsedDate) {
+          const time = document.createElement('time');
+          time.dateTime = parsedDate.toISOString();
+          time.textContent = parsedDate.toLocaleDateString('en-CA');
+          time.title = parsedDate.toLocaleString();
+          date.append(time);
+        } else if (entry.created_at) {
+          date.textContent = String(entry.created_at);
+        }
+
+        header.append(name, date);
+
+        const body = document.createElement('p');
+        body.className = 'guestbook-entry-text';
+        body.textContent = entry.message || '(no message)';
+
+        article.append(header, body);
+        return article;
+      }
+
+      async function loadEntries() {
+        try {
+          const response = await fetch(
+            `${GUESTBOOK_API}/api/entries?user=${encodeURIComponent(GUESTBOOK_OWNER)}`,
+          );
+          if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            throw new Error(data.error || `server returned ${response.status}`);
+          }
+
+          const entries = await response.json();
+          entriesBox.replaceChildren();
+          if (!Array.isArray(entries) || entries.length === 0) {
+            const empty = document.createElement('p');
+            empty.className = 'placeholder';
+            empty.textContent = 'No notes yet. Forever alone';
+            entriesBox.append(empty);
+            return;
+          }
+
+          for (const entry of entries) {
+            entriesBox.append(renderEntry(entry));
+          }
+        } catch (error) {
+          entriesBox.replaceChildren();
+          const problem = document.createElement('p');
+          problem.className = 'placeholder';
+          problem.textContent = `Couldn't load the guestbook right now (${error.message}). `;
+          const link = document.createElement('a');
+          link.href = `https://tools.blackpiratex.com/u/${GUESTBOOK_OWNER}`;
+          link.textContent = 'Open the hosted guestbook';
+          problem.append(link, '.');
+          entriesBox.append(problem);
+        }
+      }
+
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (submitting) return;
+
+        const message = messageInput.value.trim();
+        if (message === '') {
+          statusLine.textContent = 'Pls write a msg.';
+          messageInput.focus();
+          return;
+        }
+
+        const name = displayName(nameInput.value);
+
+        submitting = true;
+        signButton.disabled = true;
+        statusLine.textContent = 'Signing...';
+
+        try {
+          const response = await fetch(`${GUESTBOOK_API}/api/entries`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              owner_username: GUESTBOOK_OWNER,
+              sender_name: name,
+              sender_website: '',
+              message,
+              parent_id: null,
+              is_private: false,
+              bot_field: trapInput.value,
+              _submission_time: Date.now() - 3000,
+            }),
+          });
+          const result = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            throw new Error(result.error || `server returned ${response.status}`);
+          }
+
+          form.reset();
+          if (result.status === 'pending') {
+            statusLine.textContent = 'Sending...';
+          } else {
+            statusLine.textContent = 'Thanks 4 sign!';
+            await loadEntries();
+          }
+        } catch (error) {
+          statusLine.textContent = `Couldn't sign the guestbook right now (${error.message}). Please try again.`;
+        } finally {
+          submitting = false;
+          signButton.disabled = false;
+        }
+      });
+
+      loadEntries();
+    </script>
+  </body>
+</html>

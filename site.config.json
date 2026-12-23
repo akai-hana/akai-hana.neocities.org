@@ -1,7 +1,19 @@
 {
   "sections": [
-    { "id": "dreams", "tab": "Dream journal", "option": "Dream", "title": "Dream journal", "numbered": true },
-    { "id": "diary", "tab": "Diary", "option": "Diary", "title": "Diary", "numbered": false },
-    { "id": "blog", "tab": "Blog", "option": "Article", "title": "Blog", "numbered": false }
+    {
+      "id": "dreams",
+      "tab": "Dream journal",
+      "option": "Dream",
+      "title": "Dream journal",
+      "numbered": true,
+      "label": "UNCONSCIOUS",
+      "intro": [
+        "This is where I write about all the dreams I can manage to remember.",
+        "They're catalogued by date, descending from newest to oldest.",
+        "Feel free to do anything you want, but I'd advise against reading them, because they're mostly very bizarre (as dreams usually are), so I really doubt anyone else but me would find reading them interesting..."
+      ]
+    },
+    { "id": "diary", "tab": "Diary", "option": "Diary", "title": "Diary", "numbered": false, "label": "SHADOW" },
+    { "id": "blog", "tab": "Blog", "option": "Article", "title": "Blog", "numbered": false, "label": "PERSONA" }
   ]
 }
