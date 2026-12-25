@@ -7,6 +7,7 @@
 
     <title>akai_hana's typewriter</title>
 
+    <link rel="preload" href="fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
     <link href="style.css" rel="stylesheet">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
   </head>
@@ -15,8 +16,8 @@
     <div class="window">
 
       <header class="box titlebar">
-        <p class="pixel-sm">Typewriter</p>
-        <a class="pixel-sm close" href="index.html">X</a>
+        <h1 class="pixel-sm">Typewriter</h1>
+        <a class="pixel-sm close" href="index.html" aria-label="Back to home">X</a>
       </header>
 
       <main class="box window-body">
@@ -38,12 +39,20 @@
                    placeholder="YYYY-MM-DD">
           </label>
 
-          <label class="label">Text (in markdown!)
-            <textarea id="text" required></textarea>
-          </label>
+          <div class="label text-field">
+            <span id="text-label">Text (markdown formats as you type)</span>
+            <div id="text"
+                 class="editor"
+                 contenteditable="true"
+                 role="textbox"
+                 aria-multiline="true"
+                 aria-labelledby="text-label"
+                 spellcheck="true"
+                 data-placeholder="Write here..."></div>
+          </div>
 
           <button id="publish" class="pixel-sm">Publish</button>
-          <p id="status" class="label write-status"></p>
+          <p id="status" class="label write-status" role="status"></p>
 
           <hr>
 
@@ -59,50 +68,87 @@
             <label class="label">Token
               <input id="token" type="password">
             </label>
+
+            <label class="label remember-token">
+              <input id="remember-token" type="checkbox" checked>
+              Remember token on this device
+            </label>
           </details>
         </form>
       </main>
 
     </div>
 
+    <script src="marked.min.js"></script>
     <script>
       const form = document.getElementById('form');
       const sectionInput = document.getElementById('section');
       const titleInput = document.getElementById('title');
       const dateInput = document.getElementById('date');
-      const textInput = document.getElementById('text');
+      const editor = document.getElementById('text');
       const repoInput = document.getElementById('repo');
       const tokenInput = document.getElementById('token');
+      const rememberTokenInput = document.getElementById('remember-token');
       const tokenSettings = document.getElementById('token-settings');
       const publishButton = document.getElementById('publish');
       const statusLine = document.getElementById('status');
 
-      // Start with today's date. The "en-CA" language writes dates as YYYY-MM-DD.
-      dateInput.value = new Date().toLocaleDateString('en-CA');
+      const storage = {
+        get(key) {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null;
+          }
+        },
+        set(key, value) {
+          try {
+            if (value === null) {
+              localStorage.removeItem(key);
+            } else {
+              localStorage.setItem(key, value);
+            }
+          } catch {
+            // Storage is unavailable (for example private mode); keep working in memory.
+          }
+        },
+      };
 
-      // Remember these fields, so closing the tab doesn't lose what you wrote
-      const rememberedInputs = [titleInput, textInput, repoInput, tokenInput];
-      for (const input of rememberedInputs) {
-        const saved = localStorage.getItem(input.id);
+      // Start with today's date in YYYY-MM-DD.
+      function todayString() {
+        const now = new Date();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${now.getFullYear()}-${month}-${day}`;
+      }
+      dateInput.value = todayString();
+
+      // Remember the title and repo, so closing the tab doesn't lose them.
+      for (const input of [titleInput, repoInput]) {
+        const saved = storage.get(input.id);
         if (saved !== null) {
           input.value = saved;
         }
         input.addEventListener('input', () => {
-          localStorage.setItem(input.id, input.value);
+          storage.set(input.id, input.value);
         });
       }
 
-      // Make the text box exactly as tall as its text. The height is reset
-      // first so it can shrink again when text is deleted; the CSS
-      // min-height keeps it from getting too small.
-      function fitTextHeight() {
-        textInput.style.height = 'auto';
-        textInput.style.height = `${textInput.scrollHeight + textInput.offsetHeight - textInput.clientHeight}px`;
+      // The token is only stored when "Remember token" is enabled.
+      if (storage.get('remember-token') === 'false') {
+        rememberTokenInput.checked = false;
       }
-      textInput.addEventListener('input', fitTextHeight);
-      // A narrower window wraps lines differently, so fit again
-      window.addEventListener('resize', fitTextHeight);
-      fitTextHeight();
+      if (rememberTokenInput.checked) {
+        const savedToken = storage.get('token');
+        if (savedToken !== null) tokenInput.value = savedToken;
+      }
+      tokenInput.addEventListener('input', () => {
+        storage.set('token', rememberTokenInput.checked ? tokenInput.value : null);
+      });
+      rememberTokenInput.addEventListener('change', () => {
+        storage.set('remember-token', rememberTokenInput.checked ? 'true' : 'false');
+        storage.set('token', rememberTokenInput.checked ? tokenInput.value : null);
+      });
 
       // No token yet? Show the token settings right away.
       if (tokenInput.value === '') {
@@ -125,15 +171,14 @@
       // Latin accents are removed (é -> e), but other scripts such as Japanese
       // are kept as they are. Long titles are cut at 60 characters.
       function slugify(title) {
-        const slug = title
+        const cleaned = title
           .normalize('NFD')
           .replace(/[\u0300-\u036f]/g, '')
           .normalize('NFC')
           .toLowerCase()
-          .replace(/[^\p{L}\p{N}]+/gu, '-')
-          .replace(/^-+|-+$/g, '')
-          .slice(0, 60)
-          .replace(/-+$/g, '');
+          .replace(/[^\p{L}\p{N}\p{M}]+/gu, '-')
+          .replace(/^-+|-+$/g, '');
+        const slug = Array.from(cleaned).slice(0, 60).join('').replace(/-+$/g, '');
         return slug === '' ? 'untitled' : slug;
       }
 
@@ -149,11 +194,1528 @@
       }
 
       function apiUrl(path) {
-        return `https://api.github.com/repos/${repoInput.value}/contents/${encodeURI(path)}`;
+        const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+        return `https://api.github.com/repos/${repoInput.value}/contents/${encodedPath}`;
       }
+
+      // ---- In-box Markdown editor ----
+      // The editor shows rendered HTML. Markdown shortcuts turn raw syntax
+      // into that HTML as soon as it's complete, and the DOM is converted
+      // back to Markdown for the saved draft and the published file.
+
+      function escapeHtml(text) {
+        return text
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;');
+      }
+
+      function isSafeUrl(url) {
+        const trimmed = url.trim();
+        if (trimmed === '') return false;
+        const scheme = trimmed.match(/^([a-z][a-z0-9+.-]*):/i);
+        if (scheme) {
+          return ['http', 'https', 'mailto', 'tel'].includes(scheme[1].toLowerCase());
+        }
+        return true;
+      }
+
+      const markdownRenderer = new marked.Renderer();
+      markdownRenderer.html = ({ text }) => escapeHtml(text);
+      const markdownOptions = { gfm: true, breaks: false, renderer: markdownRenderer };
+
+      // Render a block's inline Markdown back into the editor, keeping the
+      // original Markdown symbols visible around the formatted text.
+      const inlineRenderer = new marked.Renderer();
+      inlineRenderer.html = ({ text }) => escapeHtml(text);
+      inlineRenderer.text = (token) => escapeHtml(token.raw ?? token.text ?? '');
+      inlineRenderer.escape = (token) => escapeHtml(token.raw ?? token.text ?? '');
+      inlineRenderer.br = () => '\n';
+      inlineRenderer.strong = function (token) {
+        const marker = token.raw && token.raw.startsWith('__') ? '__' : '**';
+        const inner = this.parser.parseInline(token.tokens);
+        return `<strong><span class="md-mark">${marker}</span>${inner}<span class="md-mark">${marker}</span></strong>`;
+      };
+      inlineRenderer.em = function (token) {
+        const marker = token.raw && token.raw.startsWith('_') ? '_' : '*';
+        const inner = this.parser.parseInline(token.tokens);
+        return `<em><span class="md-mark">${marker}</span>${inner}<span class="md-mark">${marker}</span></em>`;
+      };
+      inlineRenderer.del = function (token) {
+        const raw = token.raw ?? '';
+        const fenceMatch = raw.match(/^(~{1,2})/);
+        const fence = fenceMatch ? fenceMatch[1] : '~~';
+        const inner = this.parser.parseInline(token.tokens);
+        if (fence.length < 2) {
+          return `${escapeHtml(fence)}${inner}${escapeHtml(fence)}`;
+        }
+        return `<del><span class="md-mark">${fence}</span>${inner}<span class="md-mark">${fence}</span></del>`;
+      };
+      inlineRenderer.codespan = (token) => {
+        const raw = token.raw ?? '';
+        const fenceMatch = raw.match(/^(`+)/);
+        if (!fenceMatch) return escapeHtml(raw || token.text || '');
+        const fence = fenceMatch[1];
+        if (!raw.endsWith(fence)) return escapeHtml(raw);
+        const inner = raw.slice(fence.length, -fence.length);
+        return `<code><span class="md-mark">${escapeHtml(fence)}</span>${escapeHtml(inner)}<span class="md-mark">${escapeHtml(fence)}</span></code>`;
+      };
+      inlineRenderer.link = function (token) {
+        const raw = token.raw ?? '';
+        if (!raw.startsWith('[') || !raw.endsWith(')')) return escapeHtml(raw);
+        const split = raw.lastIndexOf('](');
+        if (split < 1 || !token.href || !isSafeUrl(token.href)) return escapeHtml(raw);
+        const inner = this.parser.parseInline(token.tokens);
+        return `<span class="md-link"><span class="md-mark">[</span><span class="md-link-text">${inner}</span><span class="md-mark">${escapeHtml(raw.slice(split))}</span></span>`;
+      };
+      inlineRenderer.image = (token) => escapeHtml(token.raw ?? '');
+
+      // Loaded drafts should keep their original inline Markdown symbols too
+      // (for example _italic_ instead of turning it into *italic*).
+      markdownRenderer.strong = inlineRenderer.strong;
+      markdownRenderer.em = inlineRenderer.em;
+      markdownRenderer.del = inlineRenderer.del;
+      markdownRenderer.codespan = inlineRenderer.codespan;
+      markdownRenderer.link = inlineRenderer.link;
+
+      function renderInlineMarkdown(text) {
+        const container = document.createElement('div');
+        container.innerHTML = marked.parseInline(text, {
+          gfm: true,
+          breaks: false,
+          renderer: inlineRenderer,
+        });
+        sanitizeRendered(container);
+        stylePairs(container);
+        return container;
+      }
+
+      // Style (parentheses) and "quotes" inside a freshly rendered fragment,
+      // matching the spans that the build adds to the finished pages.
+      function collectPairRanges(chars) {
+        const ranges = [];
+
+        function scan(start, end) {
+          let i = start;
+          while (i < end) {
+            if (chars[i] === '(') {
+              let depth = 0;
+              let close = -1;
+              for (let j = i; j < end; j++) {
+                if (chars[j] === '(') depth++;
+                if (chars[j] === ')') {
+                  depth--;
+                  if (depth === 0) {
+                    close = j;
+                    break;
+                  }
+                }
+              }
+              if (close !== -1) {
+                ranges.push({ start: i, end: close, className: 'paren' });
+                scan(i + 1, close);
+                i = close + 1;
+                continue;
+              }
+            } else if (chars[i] === '"') {
+              let close = -1;
+              for (let j = i + 1; j < end; j++) {
+                if (chars[j] === '"') {
+                  close = j;
+                  break;
+                }
+              }
+              if (close !== -1) {
+                ranges.push({ start: i, end: close, className: 'quote' });
+                scan(i + 1, close);
+                i = close + 1;
+                continue;
+              }
+            }
+            i++;
+          }
+        }
+
+        scan(0, chars.length);
+        return ranges;
+      }
+
+      function buildPairFragment(text) {
+        const chars = Array.from(text);
+        const ranges = collectPairRanges(chars);
+        if (ranges.length === 0) return document.createTextNode(text);
+
+        const opensAt = new Map();
+        const closesAt = new Map();
+        const addAt = (map, index, range) => {
+          if (!map.has(index)) map.set(index, []);
+          map.get(index).push(range);
+        };
+        for (const range of ranges) {
+          addAt(opensAt, range.start, range);
+          addAt(closesAt, range.end, range);
+        }
+
+        const fragment = document.createDocumentFragment();
+        const stack = [fragment];
+        const openRanges = [];
+        const appendChar = (char) => {
+          const container = stack[stack.length - 1];
+          const last = container.lastChild;
+          if (last && last.nodeType === Node.TEXT_NODE) {
+            last.appendData(char);
+          } else {
+            container.appendChild(document.createTextNode(char));
+          }
+        };
+
+        for (let i = 0; i < chars.length; i++) {
+          const opens = opensAt.get(i);
+          if (opens) {
+            opens.sort((a, b) => b.end - a.end);
+            for (const range of opens) {
+              const span = document.createElement('span');
+              span.className = range.className;
+              stack[stack.length - 1].appendChild(span);
+              stack.push(span);
+              openRanges.push(range);
+            }
+          }
+
+          appendChar(chars[i]);
+
+          const closes = closesAt.get(i);
+          if (closes) {
+            closes.sort((a, b) => b.start - a.start);
+            for (const range of closes) {
+              if (openRanges.length > 0 && openRanges[openRanges.length - 1] === range) {
+                openRanges.pop();
+                stack.pop();
+              }
+            }
+          }
+        }
+
+        return fragment;
+      }
+
+      const PAIR_BLOCK_TAGS = new Set([
+        'address', 'article', 'aside', 'blockquote', 'body', 'br', 'caption', 'dd',
+        'details', 'dialog', 'div', 'dl', 'dt', 'fieldset', 'figcaption', 'figure',
+        'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'head', 'header', 'hr',
+        'html', 'legend', 'li', 'main', 'nav', 'ol', 'option', 'p', 'section',
+        'select', 'summary', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+      ]);
+      const PAIR_SKIPPED_TAGS = new Set([
+        'code', 'kbd', 'pre', 'samp', 'script', 'style', 'textarea', 'title',
+      ]);
+
+      function collectPairRuns(root) {
+        const runs = [];
+        let run = [];
+        const flush = () => {
+          if (run.length > 0) {
+            runs.push(run);
+            run = [];
+          }
+        };
+        const walk = (node) => {
+          if (node.nodeType === Node.TEXT_NODE) {
+            const data = node.data;
+            for (let i = 0; i < data.length; ) {
+              const codePoint = data.codePointAt(i);
+              const char = String.fromCodePoint(codePoint);
+              run.push({ node, start: i, end: i + char.length, char });
+              i += char.length;
+            }
+            return;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = node.tagName.toLowerCase();
+          if (PAIR_SKIPPED_TAGS.has(tag)) {
+            flush();
+            return;
+          }
+          if (
+            node !== root &&
+            node.classList &&
+            (node.classList.contains('md-mark') ||
+              node.classList.contains('paren') ||
+              node.classList.contains('quote'))
+          ) {
+            return;
+          }
+          const isBlock = PAIR_BLOCK_TAGS.has(tag);
+          if (isBlock) flush();
+          for (const child of node.childNodes) walk(child);
+          if (isBlock) flush();
+        };
+        walk(root);
+        flush();
+        return runs;
+      }
+
+      function collectOuterPairRanges(chars) {
+        const ranges = [];
+        let i = 0;
+        while (i < chars.length) {
+          if (chars[i] === '(') {
+            let depth = 0;
+            for (let j = i; j < chars.length; j++) {
+              if (chars[j] === '(') depth++;
+              else if (chars[j] === ')') {
+                depth--;
+                if (depth === 0) {
+                  ranges.push({ start: i, end: j, className: 'paren' });
+                  i = j;
+                  break;
+                }
+              }
+            }
+          } else if (chars[i] === '"') {
+            for (let j = i + 1; j < chars.length; j++) {
+              if (chars[j] === '"') {
+                ranges.push({ start: i, end: j, className: 'quote' });
+                i = j;
+                break;
+              }
+            }
+          }
+          i++;
+        }
+        return ranges;
+      }
+
+      function stylePairs(root, trimOuter = false) {
+        const getRuns = () => {
+          let runs = collectPairRuns(root);
+          if (trimOuter && runs.length > 0) {
+            runs[0] = runs[0].slice(1);
+            const lastIndex = runs.length - 1;
+            runs[lastIndex] = runs[lastIndex].slice(0, -1);
+            runs = runs.filter((run) => run.length > 0);
+          }
+          return runs;
+        };
+        const runs = getRuns();
+        const units = [];
+        const ranges = [];
+        for (const run of runs) {
+          const offset = units.length;
+          units.push(...run);
+          for (const pair of collectOuterPairRanges(run.map((unit) => unit.char))) {
+            ranges.push({
+              start: offset + pair.start,
+              end: offset + pair.end,
+              className: pair.className,
+            });
+          }
+        }
+        ranges.sort((a, b) => b.start - a.start);
+        const splitsElement = (startUnit, endUnit, unit, otherUnit) => {
+          for (
+            let element = unit.node.parentElement;
+            element && element !== root && root.contains(element);
+            element = element.parentElement
+          ) {
+            if (!element.contains(otherUnit.node)) return true;
+          }
+          return false;
+        };
+        for (const pair of ranges) {
+          const currentUnits = getRuns().flat();
+          const startUnit = currentUnits[pair.start];
+          const endUnit = currentUnits[pair.end];
+          if (!startUnit || !endUnit) continue;
+          if (
+            splitsElement(startUnit, endUnit, startUnit, endUnit) ||
+            splitsElement(startUnit, endUnit, endUnit, startUnit)
+          ) {
+            continue;
+          }
+          const range = document.createRange();
+          range.setStart(startUnit.node, startUnit.start);
+          range.setEnd(endUnit.node, endUnit.end);
+          const fragment = range.extractContents();
+          const span = document.createElement('span');
+          span.className = pair.className;
+          span.appendChild(fragment);
+          range.insertNode(span);
+          stylePairs(span, true);
+        }
+      }
+
+      function makeMark(text) {
+        const mark = document.createElement('span');
+        mark.className = 'md-mark';
+        mark.textContent = text;
+        return mark;
+      }
+
+      function hasMarkers(element) {
+        const first = element.firstChild;
+        const last = element.lastChild;
+        return (
+          first !== last &&
+          first &&
+          first.nodeType === Node.ELEMENT_NODE &&
+          first.classList.contains('md-mark') &&
+          last &&
+          last.nodeType === Node.ELEMENT_NODE &&
+          last.classList.contains('md-mark')
+        );
+      }
+
+      function wrapWithMarkers(element, marker) {
+        if (!hasMarkers(element)) {
+          element.prepend(makeMark(marker));
+          element.append(makeMark(marker));
+        }
+        return element;
+      }
+
+      function decorateInlineSyntax(root) {
+        const elements = Array.from(
+          root.querySelectorAll('strong, b, em, i, del, s, strike, code, a'),
+        );
+        for (const element of elements) {
+          if (!root.contains(element)) continue;
+          const tag = element.tagName.toLowerCase();
+
+          if (tag === 'code') {
+            if (element.closest('pre') || hasMarkers(element)) continue;
+            const text = element.textContent;
+            if (text === '') continue;
+            const runs = text.match(/`+/g) || [];
+            const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+            const fence = '`'.repeat(longest + 1);
+            wrapWithMarkers(element, fence);
+            continue;
+          }
+
+          if (tag === 'a') {
+            const href = element.getAttribute('href');
+            if (!href || !isSafeUrl(href) || element.closest('.md-link')) continue;
+            const wrapper = document.createElement('span');
+            wrapper.className = 'md-link';
+            const text = document.createElement('span');
+            text.className = 'md-link-text';
+            text.append(...element.childNodes);
+            wrapper.append(
+              makeMark('['),
+              text,
+              makeMark(`](${formatMarkdownUrl(href)})`),
+            );
+            element.replaceWith(wrapper);
+            continue;
+          }
+
+          if (hasMarkers(element)) continue;
+          if (tag === 'strong' || tag === 'b') wrapWithMarkers(element, '**');
+          else if (tag === 'em' || tag === 'i') wrapWithMarkers(element, '*');
+          else wrapWithMarkers(element, '~~');
+        }
+      }
+
+      function sanitizeRendered(root) {
+        for (const element of root.querySelectorAll('script, style, iframe, object, embed, link, meta')) {
+          element.remove();
+        }
+        for (const element of root.querySelectorAll('*')) {
+          for (const attribute of [...element.attributes]) {
+            if (/^on/i.test(attribute.name)) {
+              element.removeAttribute(attribute.name);
+            } else if (
+              (attribute.name === 'href' || attribute.name === 'src') &&
+              !isSafeUrl(attribute.value)
+            ) {
+              element.removeAttribute(attribute.name);
+            }
+          }
+        }
+      }
+
+      function renderMarkdown(markdown) {
+        const container = document.createElement('div');
+        container.innerHTML = marked.parse(markdown, markdownOptions);
+        for (const child of [...container.childNodes]) {
+          if (child.nodeType === Node.TEXT_NODE && child.nodeValue.trim() === '') {
+            child.remove();
+          }
+        }
+        sanitizeRendered(container);
+        stylePairs(container);
+        decorateInlineSyntax(container);
+        return container;
+      }
+
+      function makeEmptyBlock(tagName) {
+        const block = document.createElement(tagName);
+        block.appendChild(document.createElement('br'));
+        return block;
+      }
+
+      const INLINE_TAGS = new Set([
+        'a', 'b', 'code', 'del', 'em', 'i', 's', 'span', 'strike', 'strong',
+      ]);
+
+      function padInlineBoundaries(root) {
+        const selector =
+          'strong, b, em, i, code, del, s, strike, a, span.md-link, span.paren, span.quote';
+        for (const element of root.querySelectorAll(selector)) {
+          const parent = element.parentElement;
+          if (!parent || INLINE_TAGS.has(parent.tagName.toLowerCase())) continue;
+          if (!element.previousSibling || element.previousSibling.nodeType !== Node.TEXT_NODE) {
+            element.before(document.createTextNode('\u200b'));
+          }
+          if (!element.nextSibling || element.nextSibling.nodeType !== Node.TEXT_NODE) {
+            element.after(document.createTextNode('\u200b'));
+          }
+        }
+      }
+
+      // Browsers collapse ordinary spaces at the start or end of a block (and
+      // may swallow them on the next edit). Use non-breaking spaces there so
+      // spacing around rendered inline Markdown survives re-rendering.
+      function protectBlockWhitespace(block) {
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        if (nodes.length === 0) return;
+        const nonBreaking = (text) => text.replaceAll(' ', '\u00a0');
+        const first = nodes[0];
+        first.data = first.data.replace(/^ +/, nonBreaking);
+        const last = nodes[nodes.length - 1];
+        last.data = last.data.replace(/ +$/, nonBreaking);
+      }
+
+      function protectEditorWhitespace(root) {
+        const blocks = root.querySelectorAll(
+          'p, div, h1, h2, h3, h4, h5, h6, li, blockquote, figcaption, td, th',
+        );
+        if (blocks.length === 0) {
+          protectBlockWhitespace(root);
+          return;
+        }
+        for (const block of blocks) {
+          if (!hasBlockChild(block)) protectBlockWhitespace(block);
+        }
+      }
+
+      function setEditorMarkdown(markdown) {
+        editor.replaceChildren();
+        if (markdown.trim() !== '') {
+          const container = renderMarkdown(markdown);
+          editor.append(...container.childNodes);
+          padInlineBoundaries(editor);
+          protectEditorWhitespace(editor);
+        }
+        if (editor.childNodes.length === 0) {
+          editor.appendChild(makeEmptyBlock('p'));
+        }
+        updateEmptyState();
+      }
+
+      function normalizePairSpans() {
+        const selection = window.getSelection();
+        const saved =
+          selection && selection.rangeCount > 0 && selection.getRangeAt(0).collapsed
+            ? {
+                node: selection.getRangeAt(0).startContainer,
+                offset: selection.getRangeAt(0).startOffset,
+              }
+            : null;
+        for (const span of editor.querySelectorAll('span.paren, span.quote')) {
+          const text = span.textContent;
+          const valid = span.classList.contains('paren')
+            ? text.startsWith('(') && text.endsWith(')')
+            : text.startsWith('"') && text.endsWith('"');
+          if (!valid) span.replaceWith(...span.childNodes);
+        }
+        if (saved && saved.node.isConnected) {
+          const max =
+            saved.node.nodeType === Node.TEXT_NODE
+              ? saved.node.data.length
+              : saved.node.childNodes.length;
+          const range = document.createRange();
+          range.setStart(saved.node, Math.min(saved.offset, max));
+          range.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      }
+
+      function isMarkedElementValid(element) {
+        const first = element.firstChild;
+        const last = element.lastChild;
+        if (!hasMarkers(element)) return false;
+        const open = first.textContent;
+        const close = last.textContent;
+        const inner = Array.from(element.childNodes).slice(1, -1);
+        const hasContent = inner.some(
+          (node) =>
+            node.nodeType === Node.ELEMENT_NODE ||
+            node.nodeValue.replaceAll('\u200b', '').trim() !== '',
+        );
+        if (!hasContent) return false;
+
+        const tag = element.tagName.toLowerCase();
+        if (tag === 'strong' || tag === 'b') {
+          return (open === '**' || open === '__') && close === open;
+        }
+        if (tag === 'em' || tag === 'i') {
+          return (open === '*' || open === '_') && close === open;
+        }
+        if (tag === 'del' || tag === 's' || tag === 'strike') {
+          return open === '~~' && close === open;
+        }
+        if (tag === 'code') {
+          return /^`+$/.test(open) && close === open;
+        }
+        if (element.classList.contains('md-link')) {
+          const linkText = inner.some(
+            (node) =>
+              node.nodeType === Node.ELEMENT_NODE &&
+              node.classList.contains('md-link-text') &&
+              node.textContent.replaceAll('\u200b', '').trim() !== '',
+          );
+          return open === '[' && close.startsWith('](') && close.endsWith(')') && linkText;
+        }
+        return true;
+      }
+
+      function normalizeMarkedSyntax() {
+        const selection = window.getSelection();
+        const saved =
+          selection && selection.rangeCount > 0 && selection.getRangeAt(0).collapsed
+            ? {
+                node: selection.getRangeAt(0).startContainer,
+                offset: selection.getRangeAt(0).startOffset,
+              }
+            : null;
+
+        const elements = Array.from(
+          editor.querySelectorAll(
+            'strong, b, em, i, del, s, strike, code, span.md-link',
+          ),
+        );
+        for (const element of elements) {
+          if (!element.isConnected) continue;
+          const tag = element.tagName.toLowerCase();
+          if (tag === 'code' && element.closest('pre')) continue;
+          if (isMarkedElementValid(element)) continue;
+
+          for (const child of Array.from(element.children)) {
+            if (child.classList.contains('md-mark')) {
+              child.replaceWith(...child.childNodes);
+            } else if (child.classList.contains('md-link-text')) {
+              child.replaceWith(...child.childNodes);
+            }
+          }
+          element.replaceWith(...element.childNodes);
+        }
+
+        if (saved && saved.node.isConnected) {
+          const max =
+            saved.node.nodeType === Node.TEXT_NODE
+              ? saved.node.data.length
+              : saved.node.childNodes.length;
+          const range = document.createRange();
+          range.setStart(saved.node, Math.min(saved.offset, max));
+          range.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(range);
+        }
+      }
+
+      function editorIsEmpty() {
+        return (
+          editor.textContent.replaceAll('\u200b', '').trim() === '' &&
+          !editor.querySelector('img, hr, pre, table')
+        );
+      }
+
+      function updateEmptyState() {
+        editor.classList.toggle('is-empty', editorIsEmpty());
+      }
+
+      const BLOCK_TAGS = new Set([
+        'address', 'article', 'aside', 'blockquote', 'dd', 'div', 'dl', 'dt',
+        'fieldset', 'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3',
+        'h4', 'h5', 'h6', 'header', 'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre',
+        'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
+      ]);
+
+      function escapeMarkdownText(text) {
+        return text
+          .replaceAll('\u200b', '')
+          .replaceAll('\u00a0', ' ')
+          .replaceAll('\\', '\\\\')
+          .replace(/([*_~`\[\]])/g, '\\$1')
+          .replace(/^([ \t]*)([#>+-])/gm, '$1\\$2')
+          .replace(/^([ \t]*)(\d+)\.(?=\s)/gm, '$1$2\\.');
+      }
+
+      function wrapMarker(marker, content) {
+        if (content.trim() === '') return content;
+        const leading = content.match(/^\s*/)[0];
+        const trailing = content.match(/\s*$/)[0];
+        return `${leading}${marker}${content.trim()}${marker}${trailing}`;
+      }
+
+      function formatMarkdownUrl(url) {
+        if (/[\s()<>]/.test(url)) {
+          return `<${url.replaceAll('>', '%3E')}>`;
+        }
+        return url;
+      }
+
+      function hasBlockChild(node) {
+        return Array.from(node.children).some((child) =>
+          BLOCK_TAGS.has(child.tagName.toLowerCase()),
+        );
+      }
+
+      function plainTextWithBreaks(node) {
+        let out = '';
+        const walk = (current) => {
+          if (current.nodeType === Node.TEXT_NODE) {
+            out += current.nodeValue.replaceAll('\u200b', '');
+            return;
+          }
+          if (current.nodeType !== Node.ELEMENT_NODE) return;
+          const tag = current.tagName.toLowerCase();
+          if (tag === 'br') {
+            out += '\n';
+            return;
+          }
+          const isLine = tag === 'div' || tag === 'p';
+          if (isLine && out !== '' && !out.endsWith('\n')) out += '\n';
+          for (const child of current.childNodes) walk(child);
+          if (isLine && !out.endsWith('\n')) out += '\n';
+        };
+        for (const child of node.childNodes) walk(child);
+        return out;
+      }
+
+      function serializeInlineNode(node) {
+        if (node.nodeType === Node.TEXT_NODE) {
+          return escapeMarkdownText(node.nodeValue);
+        }
+        if (node.nodeType !== Node.ELEMENT_NODE) return '';
+
+        const tag = node.tagName.toLowerCase();
+        if (node.classList.contains('md-mark')) return node.textContent;
+        switch (tag) {
+          case 'br':
+            return '  \n';
+          case 'strong':
+          case 'b': {
+            const inner = serializeInlineNodes(node.childNodes);
+            return hasMarkers(node) ? inner : wrapMarker('**', inner);
+          }
+          case 'em':
+          case 'i': {
+            const inner = serializeInlineNodes(node.childNodes);
+            return hasMarkers(node) ? inner : wrapMarker('*', inner);
+          }
+          case 'del':
+          case 's':
+          case 'strike': {
+            const inner = serializeInlineNodes(node.childNodes);
+            return hasMarkers(node) ? inner : wrapMarker('~~', inner);
+          }
+          case 'code': {
+            if (hasMarkers(node)) return node.textContent;
+            const text = node.textContent;
+            if (text === '') return '';
+            const runs = text.match(/`+/g) || [];
+            const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+            const fence = '`'.repeat(longest + 1);
+            const pad = /^[ `]|[ `]$/.test(text) ? ' ' : '';
+            return `${fence}${pad}${text}${pad}${fence}`;
+          }
+          case 'a': {
+            const text = serializeInlineNodes(node.childNodes);
+            const href = node.getAttribute('href');
+            if (!href || !isSafeUrl(href)) return text;
+            return `[${text}](${formatMarkdownUrl(href)})`;
+          }
+          case 'img': {
+            const src = node.getAttribute('src');
+            const alt = node.getAttribute('alt') || '';
+            if (!src || !isSafeUrl(src)) return '';
+            return `![${escapeMarkdownText(alt)}](${formatMarkdownUrl(src)})`;
+          }
+          case 'span':
+            return serializeInlineNodes(node.childNodes);
+          case 'input':
+            return '';
+          default:
+            if (BLOCK_TAGS.has(tag)) return serializeBlock(node, tag);
+            return serializeInlineNodes(node.childNodes);
+        }
+      }
+
+      function serializeInlineNodes(nodes) {
+        return Array.from(nodes)
+          .map((node) => serializeInlineNode(node))
+          .join('');
+      }
+
+      function serializeList(node, ordered) {
+        const lines = [];
+        let number = 0;
+        for (const item of Array.from(node.children)) {
+          if (item.tagName.toLowerCase() !== 'li') continue;
+          const content = serializeListItem(item);
+          if (content.trim() === '') continue;
+          number++;
+          const marker = ordered ? `${number}. ` : '- ';
+          const [first, ...rest] = content.split('\n');
+          let line = marker + first;
+          for (const extra of rest) {
+            line += '\n' + (extra === '' ? '' : '  ' + extra);
+          }
+          lines.push(line);
+        }
+        return lines.join('\n');
+      }
+
+      function serializeListItem(item) {
+        const parts = [];
+        let inlineNodes = [];
+        const flushInline = () => {
+          if (inlineNodes.length === 0) return;
+          const text = serializeInlineNodes(inlineNodes).trim();
+          if (text !== '') parts.push(text);
+          inlineNodes = [];
+        };
+        const sublists = [];
+
+        for (const child of Array.from(item.childNodes)) {
+          if (child.nodeType === Node.ELEMENT_NODE) {
+            const tag = child.tagName.toLowerCase();
+            if (tag === 'ul' || tag === 'ol') {
+              flushInline();
+              const sublist = serializeList(child, tag === 'ol');
+              if (sublist !== '') sublists.push(sublist);
+              continue;
+            }
+            if (tag === 'p' || tag === 'div') {
+              flushInline();
+              const text = hasBlockChild(child)
+                ? serializeBlocks(child.childNodes)
+                : serializeInlineNodes(child.childNodes).trim();
+              if (text !== '') parts.push(text);
+              continue;
+            }
+            if (BLOCK_TAGS.has(tag)) {
+              flushInline();
+              const block = serializeBlock(child, tag);
+              if (block !== '') parts.push(block);
+              continue;
+            }
+          }
+          inlineNodes.push(child);
+        }
+        flushInline();
+
+        let out = parts.join('\n\n');
+        for (const sublist of sublists) {
+          out += (out === '' ? '' : '\n') + sublist;
+        }
+        return out;
+      }
+
+      function serializeCodeBlock(pre) {
+        const code = pre.querySelector('code');
+        const raw = code ? plainTextWithBreaks(code) : plainTextWithBreaks(pre);
+        const text = raw.replace(/\n$/, '');
+        const runs = text.match(/`+/g) || [];
+        const longest = runs.reduce((max, run) => Math.max(max, run.length), 0);
+        const fence = '`'.repeat(Math.max(3, longest + 1));
+        const match = code && code.className.match(/(?:^|\s)language-([^\s]+)/);
+        const language = match ? match[1] : '';
+        return `${fence}${language}\n${text}\n${fence}`;
+      }
+
+      function serializeTable(table) {
+        const rows = Array.from(table.querySelectorAll('tr'));
+        const lines = [];
+        let first = true;
+        for (const row of rows) {
+          const cells = Array.from(row.children)
+            .filter((cell) => {
+              const tag = cell.tagName.toLowerCase();
+              return tag === 'td' || tag === 'th';
+            })
+            .map((cell) =>
+              serializeInlineNodes(cell.childNodes)
+                .trim()
+                .replace(/\|/g, '\\|')
+                .replace(/\n+/g, ' '),
+            );
+          if (cells.length === 0) continue;
+          if (first) {
+            lines.push(`| ${cells.join(' | ')} |`);
+            lines.push(`| ${cells.map(() => '---').join(' | ')} |`);
+            first = false;
+          } else {
+            lines.push(`| ${cells.join(' | ')} |`);
+          }
+        }
+        return lines.join('\n');
+      }
+
+      function serializeBlock(node, tag) {
+        switch (tag) {
+          case 'hr':
+            return '---';
+          case 'h1':
+          case 'h2':
+          case 'h3':
+          case 'h4':
+          case 'h5':
+          case 'h6': {
+            const text = serializeInlineNodes(node.childNodes).trim();
+            if (text === '') return '';
+            return `${'#'.repeat(Number(tag[1]))} ${text}`;
+          }
+          case 'p':
+          case 'div':
+          case 'section':
+          case 'article':
+          case 'header':
+          case 'footer':
+          case 'figure':
+          case 'figcaption':
+            if (hasBlockChild(node)) return serializeBlocks(node.childNodes);
+            return serializeInlineNodes(node.childNodes).trim();
+          case 'ul':
+          case 'ol':
+            return serializeList(node, tag === 'ol');
+          case 'li':
+            return serializeListItem(node);
+          case 'blockquote': {
+            const inner = serializeBlocks(node.childNodes);
+            if (inner === '') return '';
+            return inner
+              .split('\n')
+              .map((line) => (line === '' ? '>' : `> ${line}`))
+              .join('\n');
+          }
+          case 'pre':
+            return serializeCodeBlock(node);
+          case 'table':
+            return serializeTable(node);
+          default:
+            return serializeInlineNodes(node.childNodes).trim();
+        }
+      }
+
+      function serializeBlocks(nodes) {
+        const blocks = [];
+        let inlineNodes = [];
+        const flushInline = () => {
+          if (inlineNodes.length === 0) return;
+          const text = serializeInlineNodes(inlineNodes).replace(/^\n+|\n+$/g, '').trim();
+          if (text !== '') blocks.push(text);
+          inlineNodes = [];
+        };
+
+        for (const node of Array.from(nodes)) {
+          if (node.nodeType === Node.TEXT_NODE) {
+            inlineNodes.push(node);
+            continue;
+          }
+          if (node.nodeType !== Node.ELEMENT_NODE) continue;
+          const tag = node.tagName.toLowerCase();
+          if (BLOCK_TAGS.has(tag)) {
+            flushInline();
+            const block = serializeBlock(node, tag);
+            if (block.trim() !== '') blocks.push(block);
+          } else {
+            inlineNodes.push(node);
+          }
+        }
+        flushInline();
+        return blocks.join('\n\n');
+      }
+
+      function serializeMarkdown() {
+        return serializeBlocks(editor.childNodes).trim();
+      }
+
+      function getCollapsedRange() {
+        const selection = window.getSelection();
+        if (!selection || selection.rangeCount === 0) return null;
+        const range = selection.getRangeAt(0);
+        if (!range.collapsed) return null;
+        if (!editor.contains(range.startContainer)) return null;
+        return range;
+      }
+
+      function closestBlock(node) {
+        let element =
+          node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+        while (element && element !== editor) {
+          if (BLOCK_TAGS.has(element.tagName.toLowerCase())) return element;
+          element = element.parentElement;
+        }
+        return null;
+      }
+
+      function placeCaretStart(element) {
+        const range = document.createRange();
+        range.setStart(element, 0);
+        range.collapse(true);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+
+      function placeCaretAfter(element) {
+        const range = document.createRange();
+        range.setStartAfter(element);
+        range.collapse(true);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+
+      function isEscaped(text, index) {
+        let slashes = 0;
+        for (let i = index - 1; i >= 0 && text[i] === '\\'; i--) slashes++;
+        return slashes % 2 === 1;
+      }
+
+      function hasUnclosedMarkdown(text) {
+        const plain = text.replace(/\\./g, '');
+        const count = (value) => (plain.match(value) || []).length;
+        if (count(/\*\*/g) % 2 !== 0) return true;
+        if (count(/\*/g) % 2 !== 0) return true;
+        if (count(/__/g) % 2 !== 0) return true;
+        if (count(/_/g) % 2 !== 0) return true;
+        if (count(/~~/g) % 2 !== 0) return true;
+        if (count(/`/g) % 2 !== 0) return true;
+        if (count(/"/g) % 2 !== 0) return true;
+        if (count(/\[/g) > count(/\]/g)) return true;
+        return count(/\(/g) !== count(/\)/g);
+      }
+
+      function visibleCaretOffset(block, range) {
+        const before = document.createRange();
+        before.setStart(block, 0);
+        before.setEnd(range.startContainer, range.startOffset);
+        return before
+          .toString()
+          .replaceAll('\u200b', '')
+          .replaceAll('\u00a0', ' ')
+          .length;
+      }
+
+      function restoreCaretInBlock(block, offset) {
+        const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+        const segments = [];
+        let total = 0;
+        while (walker.nextNode()) {
+          const node = walker.currentNode;
+          const visible = node.data.replaceAll('\u200b', '').replaceAll('\u00a0', ' ');
+          const isMark = Boolean(node.parentElement && node.parentElement.closest('.md-mark'));
+          segments.push({ node, len: visible.length, isMark, start: total });
+          total += visible.length;
+        }
+        const selection = window.getSelection();
+        const put = (node, index) => {
+          const caret = document.createRange();
+          caret.setStart(node, Math.min(index, node.data.length));
+          caret.collapse(true);
+          selection.removeAllRanges();
+          selection.addRange(caret);
+        };
+        if (segments.length === 0) {
+          placeCaretStart(block);
+          return;
+        }
+        if (offset <= 0) {
+          // Put the caret in a leading zero-width sentinel when there is one,
+          // otherwise at the start of the first visible text.
+          let target = null;
+          for (const segment of segments) {
+            if (segment.len === 0) {
+              target = segment;
+              continue;
+            }
+            if (target === null) target = segment;
+            break;
+          }
+          if (target === null) target = segments[0];
+          let index = 0;
+          while (index < target.node.data.length && target.node.data[index] === '\u200b') index++;
+          put(target.node, index);
+          return;
+        }
+        if (offset >= total) {
+          const last = segments[segments.length - 1];
+          put(last.node, last.node.data.length);
+          return;
+        }
+
+        const indexAt = (node, visibleOffset) => {
+          if (visibleOffset <= 0) {
+            let i = 0;
+            while (i < node.data.length && node.data[i] === '\u200b') i++;
+            return i;
+          }
+          let seen = 0;
+          for (let i = 0; i < node.data.length; i++) {
+            if (node.data[i] === '\u200b') continue;
+            if (seen === visibleOffset) return i;
+            seen++;
+          }
+          return node.data.length;
+        };
+
+        // Caret strictly inside a text segment.
+        for (const segment of segments) {
+          if (
+            segment.len > 0 &&
+            offset > segment.start &&
+            offset < segment.start + segment.len
+          ) {
+            put(segment.node, indexAt(segment.node, offset - segment.start));
+            return;
+          }
+        }
+
+        // Caret on a boundary between two segments.
+        let previous = null;
+        let next = null;
+        for (const segment of segments) {
+          if (segment.len === 0) continue;
+          if (segment.start + segment.len === offset) previous = segment;
+          if (segment.start === offset) {
+            next = segment;
+            break;
+          }
+        }
+        if (previous && !previous.isMark) {
+          put(previous.node, indexAt(previous.node, previous.len));
+          return;
+        }
+        if (next) {
+          put(next.node, indexAt(next.node, 0));
+          return;
+        }
+        if (previous) {
+          put(previous.node, indexAt(previous.node, previous.len));
+          return;
+        }
+        const last = segments[segments.length - 1];
+        put(last.node, last.node.data.length);
+      }
+
+      function restyleCurrentBlock() {
+        const range = getCollapsedRange();
+        if (!range) return false;
+        const block = closestBlock(range.startContainer);
+        if (!block || block === editor) return false;
+        if (block.tagName.toLowerCase() === 'pre') return false;
+        if (hasBlockChild(block)) return false;
+        if (block.querySelector('img, br, table, pre, hr, iframe, video, audio, svg')) {
+          return false;
+        }
+
+        const sourceText = block.textContent
+          .replaceAll('\u200b', '')
+          .replaceAll('\u00a0', ' ');
+        if (sourceText === '' || !/[*_~`\[\]("]/.test(sourceText)) return false;
+
+        const caretOffset = visibleCaretOffset(block, range);
+        const rendered = renderInlineMarkdown(sourceText);
+        const renderedText = rendered.textContent
+          .replaceAll('\u200b', '')
+          .replaceAll('\u00a0', ' ');
+        if (renderedText !== sourceText) return false;
+
+        block.replaceChildren(...rendered.childNodes);
+        padInlineBoundaries(block);
+        protectBlockWhitespace(block);
+        restoreCaretInBlock(block, caretOffset);
+        return true;
+      }
+
+      function applyInlineRules() {
+        const range = getCollapsedRange();
+        if (!range) return false;
+        const node = range.startContainer;
+        if (node.nodeType !== Node.TEXT_NODE) return false;
+        if (node.parentElement && node.parentElement.closest('pre, code')) return false;
+        const before = node.data.slice(0, range.startOffset);
+        if (before === '') return false;
+
+        const makeMarkedElement = (tag, marker, text) => {
+          const element = document.createElement(tag);
+          element.append(makeMark(marker), document.createTextNode(text), makeMark(marker));
+          return element;
+        };
+
+        const makeLinkElement = (text, url) => {
+          const element = document.createElement('span');
+          element.className = 'md-link';
+          const linkText = document.createElement('span');
+          linkText.className = 'md-link-text';
+          linkText.textContent = text;
+          element.append(
+            makeMark('['),
+            linkText,
+            makeMark(`](${url})`),
+          );
+          return element;
+        };
+
+        const makePairElement = (match, className) => {
+          const element = document.createElement('span');
+          element.className = className;
+          element.appendChild(document.createTextNode(match[0][0]));
+          element.appendChild(buildPairFragment(match[0].slice(1, -1)));
+          element.appendChild(document.createTextNode(match[0][match[0].length - 1]));
+          return element;
+        };
+
+        const finish = (match, element) => {
+          const start = before.length - match[0].length;
+          if (isEscaped(before, start)) return false;
+          if (!element.classList.contains('paren') && !element.classList.contains('quote')) {
+            stylePairs(element);
+          }
+          // node may have text after the caret; keep it after the new element.
+          const after = node.data.slice(range.startOffset);
+          const parent = node.parentNode;
+          const insertBefore = node.nextSibling;
+          const prefix = before.slice(0, start);
+          if (prefix === '') {
+            node.remove();
+          } else {
+            node.data = prefix;
+          }
+          parent.insertBefore(element, insertBefore);
+          if (!element.previousSibling) {
+            parent.insertBefore(document.createTextNode('\u200b'), element);
+          }
+          // A zero-width sentinel gives the caret a text node after the
+          // element so the next keystroke doesn't type inside it.
+          const tail = document.createTextNode('\u200b' + after);
+          parent.insertBefore(tail, element.nextSibling);
+          const caret = document.createRange();
+          caret.setStart(tail, 1);
+          caret.collapse(true);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(caret);
+          return true;
+        };
+
+        const startOf = (match) => before.length - match[0].length;
+
+        let match = before.match(/\[([^\[\]\n]+)\]\(([^()\s]+)\)$/);
+        if (
+          match &&
+          isSafeUrl(match[2]) &&
+          !isEscaped(before, startOf(match))
+        ) {
+          if (finish(match, makeLinkElement(match[1], match[2]))) return true;
+        }
+
+        match = before.match(/\*\*([^*\n]+)\*\*$/);
+        if (
+          match &&
+          match[1].trim() === match[1] &&
+          !isEscaped(before, startOf(match))
+        ) {
+          if (finish(match, makeMarkedElement('strong', '**', match[1]))) return true;
+        }
+
+        match = before.match(/__([^_\n]+)__$/);
+        if (match && match[1].trim() === match[1] && !isEscaped(before, startOf(match))) {
+          const start = startOf(match);
+          if (start === 0 || !/[\p{L}\p{N}_]/u.test(before[start - 1])) {
+            if (finish(match, makeMarkedElement('strong', '__', match[1]))) return true;
+          }
+        }
+
+        match = before.match(/~~([^~\n]+)~~$/);
+        if (
+          match &&
+          match[1].trim() === match[1] &&
+          !isEscaped(before, startOf(match))
+        ) {
+          if (finish(match, makeMarkedElement('del', '~~', match[1]))) return true;
+        }
+
+        match = before.match(/\*([^*\n]+)\*$/);
+        if (match && match[1].trim() === match[1] && !isEscaped(before, startOf(match))) {
+          const start = startOf(match);
+          if (start === 0 || before[start - 1] !== '*') {
+            if (finish(match, makeMarkedElement('em', '*', match[1]))) return true;
+          }
+        }
+
+        match = before.match(/_([^_\n]+)_$/);
+        if (match && match[1].trim() === match[1] && !isEscaped(before, startOf(match))) {
+          const start = startOf(match);
+          if (
+            (start === 0 || (before[start - 1] !== '_' && !/[\p{L}\p{N}]/u.test(before[start - 1])))
+          ) {
+            if (finish(match, makeMarkedElement('em', '_', match[1]))) return true;
+          }
+        }
+
+        match = before.match(/`([^`\n]+)`$/);
+        if (match && match[1].trim() !== '' && !isEscaped(before, startOf(match))) {
+          if (finish(match, makeMarkedElement('code', '`', match[1]))) return true;
+        }
+
+        if (!node.parentElement.closest('.paren')) {
+          match = before.match(/\([^()\n]*\)$/);
+          if (
+            match &&
+            !hasUnclosedMarkdown(before.slice(0, startOf(match))) &&
+            !isEscaped(before, startOf(match))
+          ) {
+            if (finish(match, makePairElement(match, 'paren'))) return true;
+          }
+        }
+
+        if (!node.parentElement.closest('.quote')) {
+          match = before.match(/"[^"\n]*"$/);
+          if (
+            match &&
+            !hasUnclosedMarkdown(before.slice(0, startOf(match))) &&
+            !isEscaped(before, startOf(match))
+          ) {
+            if (finish(match, makePairElement(match, 'quote'))) return true;
+          }
+        }
+
+        return false;
+      }
+
+      function applyBlockShortcut() {
+        const range = getCollapsedRange();
+        if (!range) return false;
+        const block = closestBlock(range.startContainer);
+        if (!block) return false;
+        const tag = block.tagName.toLowerCase();
+        if (tag !== 'p' && tag !== 'div') return false;
+        if (hasBlockChild(block)) return false;
+
+        const text = block.textContent.replaceAll('\u00a0', ' ');
+        let match = text.match(/^(#{1,6}) $/);
+        if (match) {
+          const heading = makeEmptyBlock(`h${match[1].length}`);
+          block.replaceWith(heading);
+          placeCaretStart(heading);
+          return true;
+        }
+        if (text === '> ') {
+          const quote = document.createElement('blockquote');
+          const paragraph = makeEmptyBlock('p');
+          quote.appendChild(paragraph);
+          block.replaceWith(quote);
+          placeCaretStart(paragraph);
+          return true;
+        }
+        if (text === '- ' || text === '* ') {
+          const list = document.createElement('ul');
+          const item = makeEmptyBlock('li');
+          list.appendChild(item);
+          block.replaceWith(list);
+          placeCaretStart(item);
+          return true;
+        }
+        if (/^\d+\. $/.test(text)) {
+          const list = document.createElement('ol');
+          const item = makeEmptyBlock('li');
+          list.appendChild(item);
+          block.replaceWith(list);
+          placeCaretStart(item);
+          return true;
+        }
+        return false;
+      }
+
+      function caretAtEndOf(block, range) {
+        const after = document.createRange();
+        after.setStart(range.startContainer, range.startOffset);
+        after.setEnd(block, block.childNodes.length);
+        return after.toString() === '';
+      }
+
+      editor.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
+
+        if (event.key === 'Backspace') {
+          const range = getCollapsedRange();
+          if (
+            range &&
+            range.startContainer.nodeType === Node.TEXT_NODE &&
+            range.startOffset > 0 &&
+            range.startContainer.data[range.startOffset - 1] === '\u200b'
+          ) {
+            const textNode = range.startContainer;
+            const previous = textNode.previousSibling;
+            const offset = range.startOffset;
+            textNode.data = textNode.data.slice(0, offset - 1) + textNode.data.slice(offset);
+            if (previous && previous.nodeType === Node.ELEMENT_NODE) {
+              const walker = document.createTreeWalker(previous, NodeFilter.SHOW_TEXT);
+              let lastText = null;
+              while (walker.nextNode()) lastText = walker.currentNode;
+              if (lastText && lastText.data.length > 0) {
+                if (textNode.data === '') textNode.remove();
+                const caret = document.createRange();
+                caret.setStart(lastText, lastText.data.length);
+                caret.collapse(true);
+                const selection = window.getSelection();
+                selection.removeAllRanges();
+                selection.addRange(caret);
+                return;
+              }
+            }
+          }
+        }
+
+        if ((event.ctrlKey || event.metaKey) && !event.altKey) {
+          const key = event.key.toLowerCase();
+          if (key === 'b') {
+            event.preventDefault();
+            document.execCommand('bold');
+            return;
+          }
+          if (key === 'i') {
+            event.preventDefault();
+            document.execCommand('italic');
+            return;
+          }
+          if (key === 'u') {
+            // There is no Markdown underline; don't let the browser add one.
+            event.preventDefault();
+            return;
+          }
+        }
+
+        if (event.key !== 'Enter' || event.shiftKey) return;
+        const range = getCollapsedRange();
+        if (!range) return;
+        const block = closestBlock(range.startContainer);
+        if (!block) return;
+        const tag = block.tagName.toLowerCase();
+
+        if (tag === 'pre') {
+          event.preventDefault();
+          if (!document.execCommand('insertText', false, '\n')) {
+            const textNode = document.createTextNode('\n');
+            range.insertNode(textNode);
+            placeCaretAfter(textNode);
+          }
+          return;
+        }
+
+        if (
+          (tag === 'p' || tag === 'div') &&
+          !hasBlockChild(block) &&
+          /^\s*(-{3,}|\*{3,}|_{3,})\s*$/.test(block.textContent.replaceAll('\u00a0', ' '))
+        ) {
+          event.preventDefault();
+          const hr = document.createElement('hr');
+          block.replaceWith(hr);
+          const paragraph = makeEmptyBlock('p');
+          hr.after(paragraph);
+          placeCaretStart(paragraph);
+          return;
+        }
+
+        if (/^h[1-6]$/.test(tag) && caretAtEndOf(block, range)) {
+          event.preventDefault();
+          const paragraph = makeEmptyBlock('p');
+          block.after(paragraph);
+          placeCaretStart(paragraph);
+          return;
+        }
+
+        if (tag === 'li' && block.textContent === '') {
+          event.preventDefault();
+          const list = block.parentElement;
+          const paragraph = makeEmptyBlock('p');
+          block.remove();
+          if (!list) {
+            editor.appendChild(paragraph);
+          } else if (list.children.length === 0) {
+            list.replaceWith(paragraph);
+          } else {
+            list.after(paragraph);
+          }
+          placeCaretStart(paragraph);
+          return;
+        }
+
+        if (
+          (tag === 'p' || tag === 'div') &&
+          block.textContent.trim() === '' &&
+          block.parentElement &&
+          block.parentElement.tagName.toLowerCase() === 'blockquote'
+        ) {
+          event.preventDefault();
+          const quote = block.parentElement;
+          const paragraph = makeEmptyBlock('p');
+          block.remove();
+          if (quote.children.length === 0) {
+            quote.replaceWith(paragraph);
+          } else {
+            quote.after(paragraph);
+          }
+          placeCaretStart(paragraph);
+        }
+      });
+
+      editor.addEventListener('input', (event) => {
+        normalizePairSpans();
+        normalizeMarkedSyntax();
+        if (!event.isComposing) {
+          if (!applyBlockShortcut()) applyInlineRules();
+          // Re-sync the block with its Markdown source after every edit.
+          // This handles switching markers (for example *word* -> **word**),
+          // deleting markers, and edits where the DOM structure changed.
+          restyleCurrentBlock();
+        }
+        updateEmptyState();
+        storage.set('text', serializeMarkdown());
+      });
+
+      editor.addEventListener('paste', (event) => {
+        if (!event.clipboardData) return;
+        event.preventDefault();
+        const text = event.clipboardData.getData('text/plain');
+        if (text !== '') {
+          document.execCommand('insertText', false, text);
+        }
+      });
+
+      try {
+        document.execCommand('styleWithCSS', false, false);
+      } catch {
+        // Older browsers may not support it; bold/italic still work.
+      }
+
+      setEditorMarkdown(storage.get('text') || '');
+
+      let publishing = false;
 
       form.addEventListener('submit', async (event) => {
         event.preventDefault();
+        if (publishing) return;
 
         if (tokenInput.value === '') {
           statusLine.textContent = 'Add your GitHub token first.';
@@ -162,6 +1724,12 @@
 
         const title = titleInput.value;
         const date = dateInput.value;
+        const markdown = serializeMarkdown();
+        if (markdown === '') {
+          statusLine.textContent = 'Write some text first.';
+          editor.focus();
+          return;
+        }
 
         // The file is named like "2026-12-04-my-title.md" and goes in
         // src/articles/<section>/<year>/
@@ -169,15 +1737,16 @@
         const baseName = `${datePart(date)}-${slugify(title)}`;
         const year = yearFolder(date);
 
-        // The first lines are the header that scripts/build.mjs reads
+        // The first lines are the header that scripts/build-lib.mjs reads
         const article = `---
 title: ${title}
 date: ${date}
 ---
 
-${textInput.value}
+${markdown}
 `;
 
+        publishing = true;
         publishButton.disabled = true;
         statusLine.textContent = 'Publishing...';
 
@@ -193,8 +1762,8 @@ ${textInput.value}
             const check = await fetch(`${apiUrl(path)}`, { headers });
             if (check.status === 404) break;
             if (!check.ok) {
-              const problem = await check.json();
-              throw new Error(problem.message);
+              const problem = await check.json().catch(() => ({}));
+              throw new Error(problem.message || `GitHub returned ${check.status}`);
             }
           }
 
@@ -208,21 +1777,21 @@ ${textInput.value}
           });
 
           if (!response.ok) {
-            const problem = await response.json();
-            throw new Error(problem.message);
+            const problem = await response.json().catch(() => ({}));
+            throw new Error(problem.message || `GitHub returned ${response.status}`);
           }
 
           titleInput.value = '';
-          textInput.value = '';
-          fitTextHeight();
-          localStorage.removeItem('title');
-          localStorage.removeItem('text');
+          setEditorMarkdown('');
+          storage.set('title', null);
+          storage.set('text', null);
           statusLine.textContent = 'Published! The site updates in about a minute.';
         } catch (error) {
           statusLine.textContent = `Error: ${error.message}`;
+        } finally {
+          publishing = false;
+          publishButton.disabled = false;
         }
-
-        publishButton.disabled = false;
       });
     </script>
   </body>

@@ -4,26 +4,35 @@ on:
   push:
     branches:
       - main
+  pull_request:
 
 concurrency:
-  group: deploy-to-neocities
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   deploy:
     runs-on: ubuntu-slim
 
     steps:
-    - uses: actions/checkout@v4
-    - uses: actions/setup-node@v4
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       with:
         node-version: 22
         cache: npm
+    - name: Install dependencies
+      run: npm ci
+    - name: Test
+      run: npm test
     - name: Build site (articles -> HTML)
-      run: npm ci && npm run build
+      run: npm run build
     - name: Deploy to neocities
-      uses: bcomnes/deploy-to-neocities@v1
+      if: github.event_name == 'push'
+      uses: bcomnes/deploy-to-neocities@8f42b3ee868450c52d65bfb8cc432bc2f30a3f22 # v1
       with:
         api_token: ${{ secrets.NEOCITIES_API_KEY }}
-        cleanup: true 
+        cleanup: true # also removes files that are no longer in build/
         dist_dir: build

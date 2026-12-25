@@ -6,16 +6,19 @@
 
     <title>Guestbook - akai_hana's little corner</title>
 
+    <link rel="preconnect" href="https://tools.blackpiratex.com" crossorigin>
+    <link rel="preload" href="fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
     <link href="style.css" rel="stylesheet">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="alternate" type="application/atom+xml" title="akai_hana's little corner" href="feed.xml">
   </head>
 
   <body>
     <div class="window">
 
       <header class="box titlebar">
-        <p class="pixel-sm">Guestbook</p>
-        <a class="pixel-sm close" href="index.html">X</a>
+        <h1 class="pixel-sm">Guestbook</h1>
+        <a class="pixel-sm close" href="index.html" aria-label="Back to home">X</a>
       </header>
 
       <main class="box window-body">
@@ -44,7 +47,6 @@
         <hr>
 
         <section id="guestbook-entries" class="guestbook-entries" aria-live="polite">
-          <p class="placeholder">Loading guestbook entries...</p>
           <noscript>
             <p class="placeholder">The guestbook needs JavaScript to load and sign here. You can
               <a href="https://tools.blackpiratex.com/u/akai_hana">use the hosted guestbook page</a> instead.
@@ -69,6 +71,15 @@
       const entriesBox = document.getElementById('guestbook-entries');
 
       let submitting = false;
+      let loadVersion = 0;
+
+      function showPlaceholder(text) {
+        const paragraph = document.createElement('p');
+        paragraph.className = 'placeholder';
+        paragraph.textContent = text;
+        entriesBox.replaceChildren(paragraph);
+        return paragraph;
+      }
 
       function displayName(value) {
         const name = String(value || '').trim();
@@ -120,6 +131,8 @@
       }
 
       async function loadEntries() {
+        const version = ++loadVersion;
+        showPlaceholder('Loading guestbook entries...');
         try {
           const response = await fetch(
             `${GUESTBOOK_API}/api/entries?user=${encodeURIComponent(GUESTBOOK_OWNER)}`,
@@ -130,12 +143,10 @@
           }
 
           const entries = await response.json();
+          if (version !== loadVersion) return;
           entriesBox.replaceChildren();
           if (!Array.isArray(entries) || entries.length === 0) {
-            const empty = document.createElement('p');
-            empty.className = 'placeholder';
-            empty.textContent = 'No notes yet. Forever alone';
-            entriesBox.append(empty);
+            showPlaceholder('No notes yet. Forever alone');
             return;
           }
 
@@ -143,15 +154,12 @@
             entriesBox.append(renderEntry(entry));
           }
         } catch (error) {
-          entriesBox.replaceChildren();
-          const problem = document.createElement('p');
-          problem.className = 'placeholder';
-          problem.textContent = `Couldn't load the guestbook right now (${error.message}). `;
+          if (version !== loadVersion) return;
+          const problem = showPlaceholder(`Couldn't load the guestbook right now (${error.message}). `);
           const link = document.createElement('a');
           link.href = `https://tools.blackpiratex.com/u/${GUESTBOOK_OWNER}`;
           link.textContent = 'Open the hosted guestbook';
           problem.append(link, '.');
-          entriesBox.append(problem);
         }
       }
 
@@ -192,9 +200,11 @@
             throw new Error(result.error || `server returned ${response.status}`);
           }
 
+          const nameValue = nameInput.value;
           form.reset();
+          nameInput.value = nameValue;
           if (result.status === 'pending') {
-            statusLine.textContent = 'Sending...';
+            statusLine.textContent = 'Sent! It will show up after moderation.';
           } else {
             statusLine.textContent = 'Thanks 4 sign!';
             await loadEntries();

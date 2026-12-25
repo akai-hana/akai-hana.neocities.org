@@ -2,12 +2,13 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "dev": "npm run build && (live-server build/ & node --watch-path=src --watch-path=site.config.json scripts/build.mjs)"
+    "dev": "node scripts/dev.mjs",
+    "test": "node --test scripts/build.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
   },
   "dependencies": {
     "marked": "^15.0.0"
-  },
-  "devDependencies": {
-    "live-server": "^1.2.2"
   }
 }

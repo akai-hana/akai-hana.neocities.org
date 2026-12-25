@@ -1,10 +1,12 @@
 # This file tells search engines and bots what they are allowed to see on your site.
 
+Sitemap: https://akai-hana.neocities.org/sitemap.xml
+
 # This is the default rule, which allows search engines to crawl your site (recommended).
 User-agent: *
 Allow: /
 
-# If you do not want AI bots to crawl your site, remove the # from the following lines:
+# AI bots are disallowed.
 User-agent: AI2Bot
 User-agent: Ai2Bot-Dolma
 User-agent: Amazonbot

@@ -6,17 +6,19 @@
 
     <title>{{title}} - akai_hana's little corner</title>
 
+    <link rel="preload" href="fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
     <link href="style.css" rel="stylesheet">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="alternate" type="application/atom+xml" title="akai_hana's little corner" href="feed.xml">
   </head>
 
   <body>
     <div class="window">
 
       <header class="box titlebar">
-        <p class="pixel-sm">{{title}}</p>
-        <a class="pixel-sm close close-home" href="index.html">X</a>
-        <a class="pixel-sm close close-entry" href="#">X</a>
+        <h1 class="pixel-sm">{{title}}</h1>
+        <a class="pixel-sm close close-home" href="index.html" aria-label="Back to home">X</a>
+        <a class="pixel-sm close close-entry" href="#!" aria-label="Close entry">X</a>
       </header>
 
       <main class="box window-body">

@@ -1,6 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+@font-face {
+  font-family: 'Press Start 2P';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('fonts/press-start-2p.woff2') format('woff2');
+}
 
 :root {
+  color-scheme: dark;
+
   --pri: #ac3232;
   --sec: #52263e;
   --alt: #007373;
@@ -45,10 +53,20 @@ a:hover {
   color: var(--sec);
 }
 
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.editor:focus-visible {
+  outline: var(--thicc) solid var(--alt);
+  outline-offset: 2px;
+}
+
 a::before { content: "<"; }
 a::after  { content: ">"; }
 
-/* Text inside (parentheses) and "quotes" (see scripts/build.mjs) */
+/* Text inside (parentheses) and "quotes" (see scripts/build-lib.mjs) */
 
 .paren {
   color: var(--sec);
@@ -74,7 +92,7 @@ h1, .pixel-lg, .pixel-sm {
 }
 
 .pixel-sm {
-  font-size: 0.84rem;
+  font-size: 0.85rem;
   margin: 1em 0;
 }
 
@@ -88,7 +106,7 @@ h1, .pixel-lg, .pixel-sm {
   display: block;
   margin: 0.35em 0 0;
   font-family: 'Press Start 2P', monospace;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   font-weight: bold;
   letter-spacing: 0.03em;
   -webkit-font-smoothing: none;
@@ -134,6 +152,7 @@ h1, .pixel-lg, .pixel-sm {
   display: flex;
   flex-direction: column;
   overflow-y: auto;
+  font-size: 1.0625rem;
 }
 
 .sidebar-title {
@@ -173,7 +192,7 @@ h1, .pixel-lg, .pixel-sm {
 
 .tab-item .psyche-label {
   margin: 0;
-  font-size: 0.55rem;
+  font-size: 0.65rem;
 }
 
 .ideas {
@@ -187,11 +206,46 @@ h1, .pixel-lg, .pixel-sm {
   margin: 1em 0;
 }
 
+.ideas hr {
+  margin: 0;
+}
+
+/* Left sidebar slightly larger, right sidebar slightly smaller */
+
+.sidebar:first-child .sidebar-title {
+  font-size: 1.2rem;
+}
+
+.sidebar:first-child .pixel-sm {
+  font-size: 1.05rem;
+}
+
+.sidebar:last-child .sidebar-title {
+  font-size: 1.05rem;
+}
+
+.sidebar:last-child .ideas {
+  font-size: 0.78rem;
+}
+
 /* Main */
 
 .main {
   flex: 1;
   border: var(--thicc) solid var(--sec);
+  font-size: 1.0625rem;
+}
+
+.main > p:not([class]) {
+  margin-bottom: 1.15em;
+}
+
+.main .pixel-sm {
+  font-size: 0.95rem;
+}
+
+.main hr {
+  margin: 0.85rem 0;
 }
 
 .main-title {
@@ -200,6 +254,24 @@ h1, .pixel-lg, .pixel-sm {
 
 .main-title + .psyche-label {
   margin: -0.25em 0 1.5em;
+}
+
+.reasons {
+  margin: 0 0 1.5em;
+  padding-left: 1.5em;
+  list-style-position: outside;
+}
+
+.reasons li {
+  margin: 0.25em 0;
+}
+
+.reasons li::marker {
+  color: var(--sec);
+}
+
+.signature p:last-child {
+  margin-bottom: 0;
 }
 
 .signature {
@@ -233,16 +305,8 @@ h1, .pixel-lg, .pixel-sm {
   font-size: 1rem;
 }
 
-.fingerprint-label {
-  margin-bottom: 0.3125rem;
-}
-
-.fingerprint {
-  margin-top: 0.3125rem;
-}
-
 .fingerprint code {
-  font-size: 1.125rem;
+  font: inherit;
 }
 
 .guestbook-prompt {
@@ -262,6 +326,7 @@ h1, .pixel-lg, .pixel-sm {
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 2rem);
+  min-height: calc(100dvh - 2rem);
 }
 
 .box.titlebar {
@@ -273,7 +338,7 @@ h1, .pixel-lg, .pixel-sm {
   border: var(--thicc) solid var(--pri);
 }
 
-.titlebar p {
+.titlebar h1 {
   grid-column: 1;
   margin: 0;
   text-align: left;
@@ -330,6 +395,8 @@ h1, .pixel-lg, .pixel-sm {
 .entry-text,
 .close-entry,
 .window:has(.entry:target) .close-home,
+.window:has(.entry:target) .intro,
+.window:has(.entry:target) .intro + hr,
 .window:has(.entry:target) .entry:not(:target),
 .entry:target .entry-list-meta {
   display: none;
@@ -343,6 +410,7 @@ h1, .pixel-lg, .pixel-sm {
 .entry:target {
   border: 0;
   scroll-margin-top: 100vh; /* keeps the title bar in view */
+  scroll-margin-top: 100dvh;
 }
 
 .entry:target h2 a {
@@ -367,21 +435,25 @@ h1, .pixel-lg, .pixel-sm {
 /* Desktop */
 
 /*
-  Needs a mouse and a large enough window.
-  Zooming in far enough falls back to the layout above.
+  Desktop layout for landscape aspect ratios (4:3, 5:4, 16:10, 16:9, ...),
+  regardless of window size or input device. Portrait/phone ratios keep the
+  phone layout above.
 */
-@media (hover: hover) and (pointer: fine) and (min-width: 800px) and (min-height: 600px) {
+@media (min-aspect-ratio: 1/1) {
   :root {
+    --page-height: 66.5rem;
+
     /*
-      The page is 71.528rem wide and at least 64rem tall. Scale it to fit
-      the window with breathing room on every side. min(1.5vh, 1.1vh + 3px)
-      keeps the page fitting at short heights while the fixed 3px still lets
-      browser zoom have an effect; 1.3636vw only kicks in for narrow windows.
+      The home page is 84rem wide and 66.5rem tall. Scale it to fit the
+      window with breathing room on every side. The height factors are
+      scaled down from the old 64rem page so the page and margins keep the
+      same size in pixels; the fixed offset still lets browser zoom have an
+      effect, and the width factor only kicks in for narrow windows.
     */
     font-size: min(
-      1.3636vw,
-      1.5vh,
-      1.1vh + 3px
+      1.161vw,
+      1.4436vh,
+      1.0586vh + 2.8872px
     );
   }
 
@@ -389,15 +461,14 @@ h1, .pixel-lg, .pixel-sm {
     margin: 0;
   }
 
-  /* Center vertically, but stay top-aligned and scrollable if content grows */
+  /* Same top and bottom margin on every page */
   body:has(.layout),
   body:has(.window) {
     min-height: 100vh;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    justify-content: safe center;
-    padding-block: 0.5rem;
+    justify-content: flex-start;
+    padding-block: max(0.5rem, (100vh - var(--page-height)) / 2);
   }
 
   body:has(.layout) {
@@ -415,18 +486,23 @@ h1, .pixel-lg, .pixel-sm {
   .layout,
   .window {
     max-width: none;
-    width: 71.528rem;
   }
 
   .layout {
-    min-height: 64rem; /* grows if the text needs more room */
+    width: 84rem;
+    min-height: var(--page-height); /* grows if the text needs more room */
     display: flex;
     flex-direction: column;
   }
 
-  /* Lines up with the home layout, even when a scrollbar appears */
+  /*
+    Window pages stay at their original width as centered reading windows,
+    even though the home grid is wider. The fallback keeps it on-screen when
+    a scrollbar appears.
+  */
   .window {
-    min-height: 64rem;
+    width: 71.528rem;
+    min-height: var(--page-height);
     margin: 0;
     margin-left: min((100vw - 71.528rem) / 2, 100% - 71.528rem);
   }
@@ -437,25 +513,44 @@ h1, .pixel-lg, .pixel-sm {
 
   .row {
     flex: 1;
-    min-height: 0;
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: 11.611rem minmax(0, 1fr) 11.611rem;
+    align-items: stretch;
   }
 
   .sidebar {
-    flex: 0 0 11.611rem;
     padding-inline: 0.8889rem;
+  }
+
+  .main,
+  .sidebar {
+    font-size: 1.2rem;
   }
 
   .contact-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+
+  .window-body {
+    font-size: 1.2rem;
+  }
 }
 
 /* Articles (rendered from Markdown) */
 
+.entry-text {
+  overflow-wrap: anywhere;
+}
+
 .entry-text img {
   max-width: 100%;
   height: auto;
+}
+
+.entry-text table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .entry-text pre {
@@ -492,6 +587,7 @@ h1, .pixel-lg, .pixel-sm {
 .write-form input,
 .write-form select,
 .write-form textarea,
+.write-form .editor,
 .write-form button {
   font: inherit;
   font-size: 1rem; /* 16px+ stops iOS zooming into the field */
@@ -502,10 +598,94 @@ h1, .pixel-lg, .pixel-sm {
   border-radius: 0;
 }
 
-.write-form textarea {
-  min-height: 6rem; /* about 3 lines; the height grows from here */
-  resize: none; /* the height follows the text (see write.html) */
-  overflow-y: hidden;
+.write-form input,
+.write-form select,
+.write-form textarea,
+.write-form .editor {
+  font-weight: normal;
+}
+
+.write-form .text-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.write-form .editor {
+  position: relative;
+  min-height: 10rem; /* grows with the article */
+  cursor: text;
+  overflow-wrap: anywhere;
+}
+
+.write-form .editor.is-empty::before {
+  content: attr(data-placeholder);
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  color: var(--sec);
+  font-style: italic;
+  pointer-events: none;
+}
+
+.editor > :first-child {
+  margin-top: 0;
+}
+
+.editor > :last-child {
+  margin-bottom: 0;
+}
+
+.editor p {
+  margin: 0 0 0.75rem;
+}
+
+.editor ul,
+.editor ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.5rem;
+}
+
+.editor h1, .editor h2, .editor h3, .editor h4, .editor h5, .editor h6 {
+  margin: 0.75rem 0 0.5rem;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.8775rem;
+}
+
+.editor hr {
+  margin: 0.75rem 0;
+}
+
+.editor blockquote {
+  margin: 0 0 0.75rem;
+  padding-left: 1rem;
+  border-left: var(--thicc) solid var(--sec);
+}
+
+.editor pre {
+  overflow-x: auto;
+  padding: 0.75rem;
+  background: var(--bg);
+}
+
+.editor code {
+  font-family: 'Courier New', monospace;
+}
+
+.editor .md-link-text {
+  color: var(--alt);
+  text-decoration: underline;
+}
+
+.editor img {
+  max-width: 100%;
+  height: auto;
+}
+
+.editor table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .write-form button {
@@ -520,6 +700,19 @@ h1, .pixel-lg, .pixel-sm {
 
 .write-form button:disabled {
   opacity: 0.5;
+}
+
+.write-form .remember-token {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+}
+
+.write-form .remember-token input {
+  width: auto;
+  padding: 0;
+  accent-color: var(--alt);
 }
 
 .write-status {
@@ -542,17 +735,6 @@ h1, .pixel-lg, .pixel-sm {
   min-height: 8rem;
   resize: vertical;
   overflow-y: auto;
-}
-
-.guestbook-note,
-.guestbook-hint {
-  color: var(--sec);
-  font-size: 0.95rem;
-}
-
-.guestbook-hint {
-  margin-top: -0.25rem;
-  margin-bottom: 0;
 }
 
 .guestbook-trap {

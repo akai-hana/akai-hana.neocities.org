@@ -10,24 +10,35 @@ src/
   static/                                         copied to the site as it is
   templates/section.html                          layout of blog/diary/dreams pages
 scripts/build.mjs                                 builds src/ into build/
-site.config.json                                  the list of sections
+scripts/build-lib.mjs                             rendering helpers used by the build
+scripts/dev.mjs                                   local dev server
+scripts/build.test.mjs                            tests for the rendering helpers
+site.config.json                                  the list of sections and site URL
 build/                                            generated, not committed
 ```
+
+The build also writes `build/feed.xml` (Atom feed) and `build/sitemap.xml`.
 
 ## Commands
 
 - `npm run build` builds the site into `build/`.
+- `npm test` runs the rendering helper tests.
 - `npm run dev` builds, serves `build/` with live reload, and rebuilds when
-  anything in `src/` or `site.config.json` changes.
+  anything in `src/`, `scripts/`, or `site.config.json` changes.
+
+Pull requests run the tests and build check in CI, but only pushes to `main`
+deploy to Neocities.
 
 ## Publishing
 
-Open `/write.html`, write the article and press Publish. It commits
-`src/articles/<section>/<year>/<date>-<title>.md` to GitHub through the API,
+Open `/write.html`, write the article and press Publish. The editor shows
+Markdown formatting as you type; text is stored as Markdown and committed to
+`src/articles/<section>/<year>/<date>-<title>.md` through the GitHub API,
 then CI rebuilds and deploys the site (about a minute).
 
 It needs a fine-grained GitHub token for this repo only, with
-"Contents: read and write". The token is stored in the browser only.
+"Contents: read and write". The token is stored in the browser only when
+"Remember token on this device" is enabled (it is on by default).
 
 ## Articles
 

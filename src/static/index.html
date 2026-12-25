@@ -6,8 +6,10 @@
 
     <title>akai_hana's little corner</title>
 
+    <link rel="preload" href="fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
     <link href="style.css" rel="stylesheet">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="alternate" type="application/atom+xml" title="akai_hana's little corner" href="feed.xml">
   </head>
 
   <body>
@@ -16,7 +18,7 @@
       <header class="box header">
         <p class="pixel-sm">Welcome! You can call me</p>
         <h1>&gt; akai_hana&nbsp;&nbsp;</h1> <!-- trailing spaces balance the "> " -->
-        <p class="psyche-label">[PERSONA]</p>
+        <p class="psyche-label">[EGO]</p>
       </header>
 
       <div class="row">
@@ -37,52 +39,54 @@
         </nav>
 
         <main class="box main">
-          <p class="pixel-sm main-title">Hello everyone!<br>Welcome to my Neocity!</p>
+          <p class="pixel-sm main-title">Hello everyone! Welcome to my Neocity!</p>
           <p class="psyche-label">[INDIVIDUATION]</p>
 
           <p>I want to dedicate this place to the preservation of my being and memories, to preserve as much of my "self" as I meaningfully can.</p>
 
-          <p>Some reasons why I'd want this include (but are not confined to): the possibility that my memory may ever be impaired, for any possible reason, and that I'll forget all about me; that I'll eventually die, and this place might serve as a memorandum for the people who knew me; and/or simply that I find the idea of having a place where I can empty my mind and lay out all and any of my thoughts, to be appealing to me (kind of like how Chuck Noland found relief in painting a face over a ball and naming it Wilson).</p>
+          <p>Some reasons why I'd want this include (but are not confined to):</p>
 
+          <ul class="reasons">
+            <li>The possibility that my memory may ever be impaired, for any imaginable reason, and that I'll forget all about me;</li>
+            <li>That I'll eventually die, and this place might serve as a keepsake for the people who knew me (& the idea that this site might outlive me...);</li>
+            <li>And/or simply that I find the thought of having a digital garden-like place where I can empty my mind and lay out all and any of my thoughts, which are things I do want to get out of myself without telling them to anyone in specific, to be appealing to me (kind of like how Chuck Noland found relief in painting a face over a ball and naming it Wilson).</li>
+          </ul>
 
-          <p>The idea that this place might outlive me is also really interesting to me.</p>
-          <hr>
-
-          <p>To the left, you'll be able to find my note entries, which I write and publish from anywhere, mostly at times that I'm stranded somewhere outside. And to the right, there'll be some more miscellaneous sections.</p>
+          <p>Anyhow, thanks for reading! Glad that this somehow interests someone.</p>
 
           <div class="signature">
-            <p class="pixel-sm"><em>Love,</em></p>
+            <p class="pixel-sm">Have fun,</p>
             <p class="pixel-sm"><em>&gt; akai_hana</em></p>
           </div>
         </main>
 
         <aside class="box sidebar">
           <p class="pixel-lg sidebar-title">Interests</p>
-          <p class="psyche-label">[EGO]</p>
+          <p class="psyche-label">[ANIMA]</p>
 
           <hr>
 
           <p>This entire section isn't done yet. Please bear with me.</p>
 
           <ul class="ideas pixel-sm">
-            <li>&ltHobbies&gt</li>
-            <li>&ltPhilosophy&gt</li>
-            <li>&ltTechnology&gt</li>
-            <li>&ltMusic&gt</li>
-            <li>&ltBooks&gt</li>
-            <li>&ltLinks&gt</li>
-            <li>&lt...&gt</li>
+            <li>&lt;Hobbies&gt;</li>
+            <li>&lt;Philosophy&gt;</li>
+            <li>&lt;Technology&gt;</li>
+            <li>&lt;Music&gt;</li>
+            <li>&lt;Books&gt;</li>
+            <li>&lt;Links&gt;</li>
+            <li>&lt;...&gt;</li>
 
-            <hr>
+            <li><hr></li>
 
-            <li>&ltPhotos&gt</li>
+            <li>&lt;Photos&gt;</li>
           </ul>
         </aside>
       </div>
 
       <footer class="box footer">
         <p class="pixel-lg footer-title">Contact me!</p>
-        <p class="psyche-label">[PERSONA]</p>
+        <p class="psyche-label">[EROS]</p>
 
         <div class="contact-grid">
           <div>
@@ -102,18 +106,71 @@
 
           <div>
             <p class="pixel-sm"><a href="https://pastebin.com/FSE6sJq4">PGP public key</a></p>
-            <p class="label fingerprint-label">Fingerprint:</p>
-            <p class="pixel-sm fingerprint"><code>DF2B 30FB 5C97 CCB0 D96C<br>C1BD 18B1 5131 709B C9A4</code></p>
+            <p class="label fingerprint"><code>DF2B 30FB 5C97 CCB0 D96C<br>C1BD 18B1 5131 709B C9A4</code></p>
           </div>
         </div>
 
         <hr>
 
         <div class="guestbook-prompt">
-          <p class="pixel-sm"><a href="guestbook.html">!&gt; Sign my guestbook &lt;!</a></p>
+          <p class="pixel-sm"><a href="guestbook.html">!&gt; Guestbook &lt;!</a></p>
         </div>
       </footer>
 
     </div>
+
+    <script>
+      // Shrink long sidebar labels so none get closer to the sidebar edges than
+      // the folded "<Dream journal>" label did, without growing past their CSS size.
+      (() => {
+        // 8.4rem: the folded "<Dream journal>"'s wider line (8 chars at 1.05rem).
+        // Denominator: the desktop sidebar's content width.
+        const MAX_WIDTH_RATIO = 8.4 / (11.611 - 2 * 0.8889);
+        const MIN_FONT_SIZE_REM = 1.5;
+
+        function fitSidebarLabels() {
+          const rootSize = parseFloat(
+            getComputedStyle(document.documentElement).fontSize
+          );
+
+          for (const sidebar of document.querySelectorAll('.row > .sidebar')) {
+            const style = getComputedStyle(sidebar);
+            const contentWidth =
+              sidebar.clientWidth -
+              parseFloat(style.paddingLeft) -
+              parseFloat(style.paddingRight);
+            const maxWidth = contentWidth * MAX_WIDTH_RATIO;
+
+            for (const label of sidebar.querySelectorAll('.tabs .pixel-sm, .ideas li')) {
+              if (!label.textContent.trim()) continue;
+
+              label.style.fontSize = '';
+              label.style.whiteSpace = 'nowrap';
+              const maxSize = parseFloat(getComputedStyle(label).fontSize);
+              const minSize = Math.min(maxSize, rootSize * MIN_FONT_SIZE_REM);
+
+              const display = label.style.display;
+              label.style.display = 'inline-block';
+              const width = label.getBoundingClientRect().width;
+              label.style.display = display;
+
+              if (width > maxWidth) {
+                const fittedSize = maxSize * (maxWidth / width);
+                if (fittedSize < minSize) {
+                  label.style.fontSize = `${minSize}px`;
+                  label.style.whiteSpace = 'normal';
+                } else {
+                  label.style.fontSize = `${fittedSize}px`;
+                }
+              }
+            }
+          }
+        }
+
+        fitSidebarLabels();
+        document.fonts?.ready.then(fitSidebarLabels);
+        window.addEventListener('resize', fitSidebarLabels);
+      })();
+    </script>
   </body>
 </html>
